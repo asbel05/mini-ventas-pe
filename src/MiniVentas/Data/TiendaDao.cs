@@ -22,7 +22,7 @@ namespace MiniVentas.Data
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 120).Value =
-                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda.Trim();
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
             command.Parameters.Add("@solo_activos", SqlDbType.Bit).Value =
                 soloActivos.HasValue ? soloActivos.Value : DBNull.Value;
 
@@ -37,10 +37,10 @@ namespace MiniVentas.Data
                     Codigo = (string)dr["codigo"],
                     Nombre = (string)dr["nombre"],
                     Direccion = (string)dr["direccion"],
-                    Telefono = dr["telefono"] != DBNull.Value ? (string)dr["telefono"] : null,
+                    Telefono = dr["telefono"] is DBNull ? null : (string)dr["telefono"],
                     Activo = (bool)dr["activo"],
-                    SerieBoleta = dr["serie_boleta"] != DBNull.Value ? (string)dr["serie_boleta"] : null,
-                    SerieFactura = dr["serie_factura"] != DBNull.Value ? (string)dr["serie_factura"] : null,
+                    SerieBoleta = dr["serie_boleta"] is DBNull ? null : (string)dr["serie_boleta"],
+                    SerieFactura = dr["serie_factura"] is DBNull ? null : (string)dr["serie_factura"],
                     TotalVendedores = (int)dr["total_vendedores"]
                 });
             }
@@ -68,11 +68,11 @@ namespace MiniVentas.Data
                 Codigo = (string)dr["codigo"],
                 Nombre = (string)dr["nombre"],
                 Direccion = (string)dr["direccion"],
-                Telefono = dr["telefono"] != DBNull.Value ? (string)dr["telefono"] : null,
+                Telefono = dr["telefono"] is DBNull ? null : (string)dr["telefono"],
                 Activo = (bool)dr["activo"],
-                SerieBoleta = dr["serie_boleta"] != DBNull.Value ? (string)dr["serie_boleta"] : null,
+                SerieBoleta = dr["serie_boleta"] is DBNull ? null : (string)dr["serie_boleta"],
                 CorrelativoBoleta = (int)dr["correlativo_boleta"],
-                SerieFactura = dr["serie_factura"] != DBNull.Value ? (string)dr["serie_factura"] : null,
+                SerieFactura = dr["serie_factura"] is DBNull ? null : (string)dr["serie_factura"],
                 CorrelativoFactura = (int)dr["correlativo_factura"],
                 TotalVendedores = (int)dr["total_vendedores"]
             };
@@ -97,23 +97,24 @@ namespace MiniVentas.Data
 
         public async Task<ResultadoOperacionTienda> Crear(Tienda tienda)
         {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_CrearTienda", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = tienda.Codigo;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = tienda.Nombre;
+            command.Parameters.Add("@direccion", SqlDbType.NVarChar, 220).Value = tienda.Direccion;
+            command.Parameters.Add("@telefono", SqlDbType.VarChar, 20).Value =
+                string.IsNullOrWhiteSpace(tienda.Telefono) ? DBNull.Value : tienda.Telefono;
+            command.Parameters.Add("@serie_boleta", SqlDbType.Char, 4).Value = tienda.SerieBoleta ?? string.Empty;
+            command.Parameters.Add("@serie_factura", SqlDbType.Char, 4).Value = tienda.SerieFactura ?? string.Empty;
+            command.Parameters.Add("@activo", SqlDbType.Bit).Value = tienda.Activo;
+
+            await connection.OpenAsync();
+
             try
             {
-                using var connection = _conexion.ObtenerConexion();
-                using var command = new SqlCommand("ventas.sp_CrearTienda", connection);
-
-                command.CommandType = CommandType.StoredProcedure;
-                command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = tienda.Codigo.Trim();
-                command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = tienda.Nombre.Trim();
-                command.Parameters.Add("@direccion", SqlDbType.NVarChar, 220).Value = tienda.Direccion.Trim();
-                command.Parameters.Add("@telefono", SqlDbType.VarChar, 20).Value =
-                    string.IsNullOrWhiteSpace(tienda.Telefono) ? DBNull.Value : tienda.Telefono.Trim();
-                command.Parameters.Add("@serie_boleta", SqlDbType.Char, 4).Value = tienda.SerieBoleta!.Trim();
-                command.Parameters.Add("@serie_factura", SqlDbType.Char, 4).Value = tienda.SerieFactura!.Trim();
-                command.Parameters.Add("@activo", SqlDbType.Bit).Value = tienda.Activo;
-
-                await connection.OpenAsync();
-                await command.ExecuteScalarAsync();
+                tienda.TiendaId = Convert.ToInt32(await command.ExecuteScalarAsync());
                 return ResultadoOperacionTienda.Exito;
             }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
@@ -123,7 +124,7 @@ namespace MiniVentas.Data
 
                 return ResultadoOperacionTienda.CodigoDuplicado;
             }
-            catch (SqlException ex) when (ex.Number is 50002 or 50003)
+            catch (SqlException ex) when (ex.Number is CodigosErrorSql.TiendaSerieBoletaInvalida or CodigosErrorSql.TiendaSerieFacturaInvalida)
             {
                 return ResultadoOperacionTienda.SerieInvalida;
             }
@@ -131,29 +132,24 @@ namespace MiniVentas.Data
 
         public async Task<ResultadoOperacionTienda> Actualizar(Tienda tienda)
         {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ActualizarTienda", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value = tienda.TiendaId;
+            command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = tienda.Codigo;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = tienda.Nombre;
+            command.Parameters.Add("@direccion", SqlDbType.NVarChar, 220).Value = tienda.Direccion;
+            command.Parameters.Add("@telefono", SqlDbType.VarChar, 20).Value =
+                string.IsNullOrWhiteSpace(tienda.Telefono) ? DBNull.Value : tienda.Telefono;
+            command.Parameters.Add("@activo", SqlDbType.Bit).Value = tienda.Activo;
+
+            await connection.OpenAsync();
+
             try
             {
-                using var connection = _conexion.ObtenerConexion();
-                using var command = new SqlCommand("ventas.sp_ActualizarTienda", connection);
-
-                command.CommandType = CommandType.StoredProcedure;
-                command.Parameters.Add("@tienda_id", SqlDbType.Int).Value = tienda.TiendaId;
-                command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = tienda.Codigo.Trim();
-                command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = tienda.Nombre.Trim();
-                command.Parameters.Add("@direccion", SqlDbType.NVarChar, 220).Value = tienda.Direccion.Trim();
-                command.Parameters.Add("@telefono", SqlDbType.VarChar, 20).Value =
-                    string.IsNullOrWhiteSpace(tienda.Telefono) ? DBNull.Value : tienda.Telefono.Trim();
-                command.Parameters.Add("@activo", SqlDbType.Bit).Value = tienda.Activo;
-
-                await connection.OpenAsync();
                 int resultado = Convert.ToInt32(await command.ExecuteScalarAsync());
-
-                return resultado switch
-                {
-                    1 => ResultadoOperacionTienda.Exito,
-                    -1 => ResultadoOperacionTienda.UltimaTiendaActiva,
-                    _ => ResultadoOperacionTienda.NoEncontrado
-                };
+                return MapearResultadoEstado(resultado);
             }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
             {
@@ -172,13 +168,14 @@ namespace MiniVentas.Data
 
             await connection.OpenAsync();
             int resultado = Convert.ToInt32(await command.ExecuteScalarAsync());
-
-            return resultado switch
-            {
-                1 => ResultadoOperacionTienda.Exito,
-                -1 => ResultadoOperacionTienda.UltimaTiendaActiva,
-                _ => ResultadoOperacionTienda.NoEncontrado
-            };
+            return MapearResultadoEstado(resultado);
         }
+
+        private static ResultadoOperacionTienda MapearResultadoEstado(int codigo) => codigo switch
+        {
+            1 => ResultadoOperacionTienda.Exito,
+            -1 => ResultadoOperacionTienda.UltimaTiendaActiva,
+            _ => ResultadoOperacionTienda.NoEncontrado
+        };
     }
 }

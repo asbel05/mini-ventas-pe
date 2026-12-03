@@ -17,7 +17,7 @@ namespace MiniVentas.ViewModels.Productos
         public string Nombre { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El precio de venta es obligatorio.")]
-        [Range(0.10, 99999999.99, ErrorMessage = "El precio de venta debe ser al menos S/ 0.10.")]
+        [Range(typeof(decimal), "0.10", "99999999.99", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "El precio de venta debe ser al menos S/ 0.10.")]
         [Display(Name = "Precio de Venta (S/)")]
         public decimal? PrecioVenta { get; set; }
 
@@ -27,4 +27,3 @@ namespace MiniVentas.ViewModels.Productos
         public bool EsEdicion => ProductoId > 0;
     }
 }
-

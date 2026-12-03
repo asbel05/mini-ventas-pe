@@ -15,7 +15,6 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <!-- Top Header -->
     <header class="top-navbar">
         <div class="d-flex align-items-center gap-3">
             <button class="hamburger-btn" id="btnHamburger" aria-label="Abrir menú" aria-expanded="false">
@@ -37,7 +36,7 @@
         </div>
 
         <div class="d-flex align-items-center">
-            @if (User.Identity != null && User.Identity.IsAuthenticated)
+            @if (User.Identity is { IsAuthenticated: true })
             {
                 <div class="user-dropdown dropdown">
                     <div class="user-trigger" data-bs-toggle="dropdown" aria-expanded="false" role="button">
@@ -46,7 +45,7 @@
                             <div class="user-role">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</div>
                         </div>
                         <div class="user-avatar">
-                            @(string.IsNullOrEmpty(User.Identity.Name) ? "U" : User.Identity.Name.Substring(0, 1).ToUpper())
+                            @(string.IsNullOrEmpty(User.Identity.Name) ? "U" : User.Identity.Name.Substring(0, 1).ToUpperInvariant())
                         </div>
                     </div>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
@@ -79,15 +78,13 @@
         </div>
     </header>
 
-    <!-- Overlay móvil -->
     <div id="sidebarOverlay" class="sidebar-overlay"></div>
 
-    <!-- Sidebar Lateral -->
     @await Html.PartialAsync("_Sidebar")
 
-    <!-- Contenido Principal -->
     <main class="main-content">
         <div class="container-fluid p-4">
+            @await Html.PartialAsync("_Notificaciones", NotificacionViewModel.Leer(TempData))
             @RenderBody()
         </div>
     </main>

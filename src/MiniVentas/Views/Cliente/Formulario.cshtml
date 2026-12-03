@@ -22,10 +22,10 @@
                         <div class="col-md-5">
                             <label asp-for="TipoDocumento" class="form-label fw-semibold"></label>
                             <select asp-for="TipoDocumento" class="form-select" id="selectTipoDocumento">
-                                <option value="1">DNI (8 dígitos)</option>
-                                <option value="6">RUC (11 dígitos)</option>
-                                <option value="4">Carnet de Extranjería</option>
-                                <option value="7">Pasaporte</option>
+                                @foreach (var tipo in TipoDocumentoSunat.DisponiblesParaClientes)
+                                {
+                                    <option value="@tipo.Codigo">@tipo.Etiqueta</option>
+                                }
                             </select>
                             <span asp-validation-for="TipoDocumento" class="text-danger small"></span>
                         </div>

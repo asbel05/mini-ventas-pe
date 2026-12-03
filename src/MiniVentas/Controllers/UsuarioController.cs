@@ -4,17 +4,18 @@ using Microsoft.AspNetCore.Mvc;
 using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
+using MiniVentas.Security;
 using MiniVentas.ViewModels.Usuarios;
-using System.Security.Claims;
 
 namespace MiniVentas.Controllers
 {
     [Authorize(Roles = "ADMIN")]
-    public class UsuarioController : Controller
+    public class UsuarioController : ControladorBase
     {
         private readonly UsuarioDao _usuarioDao;
         private readonly TiendaDao _tiendaDao;
         private readonly IPasswordHasher<Usuario> _passwordHasher;
+
         public UsuarioController(UsuarioDao usuarioDao, TiendaDao tiendaDao, IPasswordHasher<Usuario> passwordHasher)
         {
             _usuarioDao = usuarioDao;
@@ -62,8 +63,10 @@ namespace MiniVentas.Controllers
                 modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
                 return View("Formulario", modelo);
             }
+
             var usuario = MapearUsuario(modelo);
             usuario.PasswordHash = _passwordHasher.HashPassword(usuario, modelo.Password!);
+
             var resultado = await _usuarioDao.Crear(usuario);
             if (resultado != ResultadoOperacionUsuario.Exito)
             {
@@ -71,15 +74,18 @@ namespace MiniVentas.Controllers
                 modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
                 return View("Formulario", modelo);
             }
-            TempData["Exito"] = $"Usuario \"{usuario.NombreUsuario}\" creado correctamente.";
+
+            NotificarExito($"Usuario \"{usuario.NombreUsuario.Trim().ToLowerInvariant()}\" creado correctamente.");
             return RedirectToAction(nameof(Index));
         }
+
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
             var usuario = await _usuarioDao.ObtenerPorId(id);
             if (usuario == null)
                 return NotFound();
+
             var modelo = new UsuarioFormViewModel
             {
                 UsuarioId = usuario.UsuarioId,
@@ -95,59 +101,70 @@ namespace MiniVentas.Controllers
             };
             return View("Formulario", modelo);
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Editar(int id, UsuarioFormViewModel modelo)
         {
             if (id != modelo.UsuarioId)
                 return BadRequest();
+
             if (!modelo.Activo && EsUsuarioActual(id))
             {
                 ModelState.AddModelError(string.Empty, "No puedes desactivar tu propia cuenta mientras tienes sesión iniciada.");
             }
+
             if (!ModelState.IsValid)
             {
                 modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
                 return View("Formulario", modelo);
             }
+
             var usuario = MapearUsuario(modelo);
-            string? nuevoHash = null;
-            if (!string.IsNullOrEmpty(modelo.Password))
-            {
-                nuevoHash = _passwordHasher.HashPassword(usuario, modelo.Password);
-            }
+            string? nuevoHash = string.IsNullOrEmpty(modelo.Password)
+                ? null
+                : _passwordHasher.HashPassword(usuario, modelo.Password);
+
             var resultado = await _usuarioDao.Actualizar(usuario, nuevoHash);
             if (resultado == ResultadoOperacionUsuario.NoEncontrado)
                 return NotFound();
+
             if (resultado != ResultadoOperacionUsuario.Exito)
             {
                 AgregarErrorOperacion(resultado, modelo);
                 modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
                 return View("Formulario", modelo);
             }
-            TempData["Exito"] = $"Usuario \"{usuario.NombreUsuario}\" actualizado correctamente.";
+
+            NotificarExito($"Usuario \"{usuario.NombreUsuario.Trim().ToLowerInvariant()}\" actualizado correctamente.");
             return RedirectToAction(nameof(Index));
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, byte? rolId, int? tiendaId, bool? soloActivos)
         {
-            if (id <= 0 || activo is null || !ModelState.IsValid)
+            if (id <= 0 || activo is null)
                 return BadRequest();
+
             if (!activo.Value && EsUsuarioActual(id))
             {
-                TempData["Aviso"] = "No puedes desactivar tu propia cuenta en sesión.";
+                NotificarAviso("No puedes desactivar tu propia cuenta en sesión.");
                 return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos });
             }
-            bool actualizado = await _usuarioDao.CambiarEstado(id, activo.Value);
-            if (!actualizado)
+
+            var resultado = await _usuarioDao.CambiarEstado(id, activo.Value);
+            if (resultado == ResultadoOperacionUsuario.NoEncontrado)
                 return NotFound();
+
             if (activo.Value)
-                TempData["Exito"] = "Usuario activado correctamente.";
+                NotificarExito("Usuario activado correctamente.");
             else
-                TempData["Aviso"] = "Usuario desactivado.";
+                NotificarAviso("Usuario desactivado.");
+
             return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos });
         }
+
         private async Task<List<Tienda>> ObtenerTiendasParaEdicion(int? tiendaActualId)
         {
             var tiendas = await _tiendaDao.Listar(soloActivos: true);
@@ -168,8 +185,8 @@ namespace MiniVentas.Controllers
             return new Usuario
             {
                 UsuarioId = modelo.UsuarioId,
-                NombreUsuario = modelo.NombreUsuario.Trim().ToLowerInvariant(),
-                Nombre = modelo.Nombre.Trim(),
+                NombreUsuario = modelo.NombreUsuario,
+                Nombre = modelo.Nombre,
                 RolId = modelo.RolId!.Value,
                 Activo = modelo.Activo,
                 CodigoVendedor = conVentas ? modelo.CodigoVendedor : null,
@@ -183,11 +200,17 @@ namespace MiniVentas.Controllers
             switch (resultado)
             {
                 case ResultadoOperacionUsuario.UsuarioDuplicado:
-                    ModelState.AddModelError(nameof(modelo.NombreUsuario),
-                        modelo.EsEdicion ? "El nombre de usuario ya pertenece a otra cuenta." : "El nombre de usuario ya está en uso.");
+                    ModelState.AddModelError(
+                        nameof(modelo.NombreUsuario),
+                        modelo.EsEdicion
+                            ? "El nombre de usuario ya pertenece a otra cuenta."
+                            : "El nombre de usuario ya está en uso.");
                     break;
                 case ResultadoOperacionUsuario.CodigoVendedorDuplicado:
                     ModelState.AddModelError(nameof(modelo.CodigoVendedor), "El código de vendedor ya pertenece a otro usuario.");
+                    break;
+                case ResultadoOperacionUsuario.DatosVentasIncompletos:
+                    ModelState.AddModelError(string.Empty, "Completa el código de vendedor y la tienda asignada para el perfil de ventas.");
                     break;
                 case ResultadoOperacionUsuario.TiendaInvalida:
                     ModelState.AddModelError(nameof(modelo.TiendaId), "La tienda seleccionada no existe o está inactiva.");
@@ -200,9 +223,7 @@ namespace MiniVentas.Controllers
 
         private bool EsUsuarioActual(int usuarioId)
         {
-            var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            return int.TryParse(claimId, out int idActual) && idActual == usuarioId;
+            return SesionUsuario.ObtenerUsuarioId(User) == usuarioId;
         }
     }
 }
-

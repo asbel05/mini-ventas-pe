@@ -8,9 +8,10 @@ using MiniVentas.ViewModels.Productos;
 namespace MiniVentas.Controllers
 {
     [Authorize]
-    public class ProductoController : Controller
+    public class ProductoController : ControladorBase
     {
         private readonly ProductoDao _productoDao;
+
         public ProductoController(ProductoDao productoDao)
         {
             _productoDao = productoDao;
@@ -24,7 +25,7 @@ namespace MiniVentas.Controllers
             {
                 Busqueda = busqueda,
                 SoloActivos = soloActivos,
-                Producto = productos
+                Productos = productos
             };
             return View(vm);
         }
@@ -42,22 +43,16 @@ namespace MiniVentas.Controllers
             if (!ModelState.IsValid)
                 return View("Formulario", modelo);
 
-            var producto = new Producto
-            {
-                Sku = modelo.Sku,
-                Nombre = modelo.Nombre,
-                PrecioVenta = modelo.PrecioVenta!.Value,
-                Activo = modelo.Activo
-            };
-
+            var producto = MapearProducto(modelo);
             var resultado = await _productoDao.Crear(producto);
-            if (resultado == ResultadoOperacionProducto.SkuDuplicado)
+
+            if (resultado != ResultadoOperacionProducto.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.Sku), "El código SKU ya se encuentra registrado en otro producto.");
+                AgregarErrorOperacion(resultado, modelo);
                 return View("Formulario", modelo);
             }
 
-            TempData["Exito"] = $"Producto \"{producto.Nombre.Trim()}\" creado correctamente.";
+            NotificarExito($"Producto \"{producto.Nombre.Trim()}\" creado correctamente.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -89,26 +84,19 @@ namespace MiniVentas.Controllers
             if (!ModelState.IsValid)
                 return View("Formulario", modelo);
 
-            var producto = new Producto
-            {
-                ProductoId = modelo.ProductoId,
-                Sku = modelo.Sku,
-                Nombre = modelo.Nombre,
-                PrecioVenta = modelo.PrecioVenta!.Value,
-                Activo = modelo.Activo
-            };
-
+            var producto = MapearProducto(modelo);
             var resultado = await _productoDao.Actualizar(producto);
+
             if (resultado == ResultadoOperacionProducto.NoEncontrado)
                 return NotFound();
 
-            if (resultado == ResultadoOperacionProducto.SkuDuplicado)
+            if (resultado != ResultadoOperacionProducto.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.Sku), "El código SKU ya pertenece a otro producto.");
+                AgregarErrorOperacion(resultado, modelo);
                 return View("Formulario", modelo);
             }
 
-            TempData["Exito"] = $"Producto \"{producto.Nombre.Trim()}\" actualizado correctamente.";
+            NotificarExito($"Producto \"{producto.Nombre.Trim()}\" actualizado correctamente.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -116,22 +104,40 @@ namespace MiniVentas.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, bool? soloActivos)
         {
-            if (id <= 0 || activo is null || !ModelState.IsValid)
+            if (id <= 0 || activo is null)
                 return BadRequest();
 
-            bool actualizado = await _productoDao.CambiarEstado(id, activo.Value);
-            if (!actualizado)
+            var resultado = await _productoDao.CambiarEstado(id, activo.Value);
+            if (resultado == ResultadoOperacionProducto.NoEncontrado)
                 return NotFound();
 
             if (activo.Value)
-            {
-                TempData["Exito"] = "Producto activado correctamente.";
-            }
+                NotificarExito("Producto activado correctamente.");
             else
-            {
-                TempData["Aviso"] = "Producto desactivado.";
-            }
+                NotificarAviso("Producto desactivado.");
+
             return RedirectToAction(nameof(Index), new { busqueda, soloActivos });
+        }
+
+        private static Producto MapearProducto(ProductoFormViewModel modelo) => new()
+        {
+            ProductoId = modelo.ProductoId,
+            Sku = modelo.Sku,
+            Nombre = modelo.Nombre,
+            PrecioVenta = modelo.PrecioVenta!.Value,
+            Activo = modelo.Activo
+        };
+
+        private void AgregarErrorOperacion(ResultadoOperacionProducto resultado, ProductoFormViewModel modelo)
+        {
+            if (resultado == ResultadoOperacionProducto.SkuDuplicado)
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.Sku),
+                    modelo.EsEdicion
+                        ? "El código SKU ya pertenece a otro producto."
+                        : "El código SKU ya se encuentra registrado en otro producto.");
+            }
         }
     }
 }

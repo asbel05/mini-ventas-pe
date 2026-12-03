@@ -6,6 +6,6 @@ namespace MiniVentas.ViewModels.Tiendas
     {
         public string? Busqueda { get; set; }
         public bool? SoloActivos { get; set; }
-        public List<Tienda> Tiendas { get; set; } = new();
+        public List<Tienda> Tiendas { get; set; } = [];
     }
 }

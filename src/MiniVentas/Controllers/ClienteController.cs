@@ -8,9 +8,10 @@ using MiniVentas.ViewModels.Clientes;
 namespace MiniVentas.Controllers
 {
     [Authorize]
-    public class ClienteController : Controller
+    public class ClienteController : ControladorBase
     {
         private readonly ClienteDao _clienteDao;
+
         public ClienteController(ClienteDao clienteDao)
         {
             _clienteDao = clienteDao;
@@ -32,7 +33,7 @@ namespace MiniVentas.Controllers
         [HttpGet]
         public IActionResult Crear()
         {
-            return View("Formulario", new ClienteFormViewModel { TipoDocumento = "1" });
+            return View("Formulario", new ClienteFormViewModel { TipoDocumento = TipoDocumentoSunat.Dni.Codigo });
         }
 
         [HttpPost]
@@ -42,22 +43,16 @@ namespace MiniVentas.Controllers
             if (!ModelState.IsValid)
                 return View("Formulario", modelo);
 
-            var cliente = new Cliente
-            {
-                TipoDocumento = modelo.TipoDocumento,
-                NumeroDocumento = modelo.NumeroDocumento,
-                Nombre = modelo.Nombre,
-                OrigenDatos = "MANUAL"
-            };
-
+            var cliente = MapearCliente(modelo);
             var resultado = await _clienteDao.Crear(cliente);
-            if (resultado == ResultadoOperacionCliente.DocumentoDuplicado)
+
+            if (resultado != ResultadoOperacionCliente.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.NumeroDocumento), "Este tipo y número de documento ya se encuentra registrado.");
+                AgregarErrorOperacion(resultado, modelo);
                 return View("Formulario", modelo);
             }
 
-            TempData["Exito"] = $"Cliente \"{cliente.Nombre.Trim().ToUpperInvariant()}\" registrado correctamente.";
+            NotificarExito($"Cliente \"{cliente.Nombre.Trim().ToUpperInvariant()}\" registrado correctamente.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -88,26 +83,46 @@ namespace MiniVentas.Controllers
             if (!ModelState.IsValid)
                 return View("Formulario", modelo);
 
-            var cliente = new Cliente
-            {
-                ClienteId = modelo.ClienteId,
-                TipoDocumento = modelo.TipoDocumento,
-                NumeroDocumento = modelo.NumeroDocumento,
-                Nombre = modelo.Nombre
-            };
-
+            var cliente = MapearCliente(modelo);
             var resultado = await _clienteDao.Actualizar(cliente);
+
             if (resultado == ResultadoOperacionCliente.NoEncontrado)
                 return NotFound();
 
-            if (resultado == ResultadoOperacionCliente.DocumentoDuplicado)
+            if (resultado != ResultadoOperacionCliente.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.NumeroDocumento), "Este tipo y número de documento ya pertenece a otro cliente.");
+                AgregarErrorOperacion(resultado, modelo);
                 return View("Formulario", modelo);
             }
 
-            TempData["Exito"] = $"Cliente \"{cliente.Nombre.Trim().ToUpperInvariant()}\" actualizado correctamente.";
+            NotificarExito($"Cliente \"{cliente.Nombre.Trim().ToUpperInvariant()}\" actualizado correctamente.");
             return RedirectToAction(nameof(Index));
+        }
+
+        private static Cliente MapearCliente(ClienteFormViewModel modelo) => new()
+        {
+            ClienteId = modelo.ClienteId,
+            TipoDocumento = modelo.TipoDocumento,
+            NumeroDocumento = modelo.NumeroDocumento,
+            Nombre = modelo.Nombre,
+            OrigenDatos = "MANUAL"
+        };
+
+        private void AgregarErrorOperacion(ResultadoOperacionCliente resultado, ClienteFormViewModel modelo)
+        {
+            switch (resultado)
+            {
+                case ResultadoOperacionCliente.DocumentoDuplicado:
+                    ModelState.AddModelError(
+                        nameof(modelo.NumeroDocumento),
+                        modelo.EsEdicion
+                            ? "Este tipo y número de documento ya pertenece a otro cliente."
+                            : "Este tipo y número de documento ya se encuentra registrado.");
+                    break;
+                case ResultadoOperacionCliente.DocumentoInvalido:
+                    ModelState.AddModelError(nameof(modelo.TipoDocumento), "El tipo de documento seleccionado no es válido.");
+                    break;
+            }
         }
     }
 }

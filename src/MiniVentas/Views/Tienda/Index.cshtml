@@ -13,21 +13,6 @@
     </a>
 </div>
 
-@if (TempData["Exito"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>@TempData["Exito"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-}
-@if (TempData["Aviso"] != null)
-{
-    <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Aviso"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-}
-
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
@@ -59,107 +44,136 @@
     </div>
 </div>
 
-<div>
-    <div class="table-responsive">
-        <table class="table table-hover table-bordered align-middle">
-            <thead class="table-light">
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th class="ps-4">Código</th>
+                <th>Tienda</th>
+                <th>Dirección</th>
+                <th class="text-center">Series</th>
+                <th class="text-center">Vendedores</th>
+                <th class="text-center">Estado</th>
+                <th class="text-end pe-4">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Tiendas.Count == 0)
+            {
                 <tr>
-                    <th class="ps-4">Código</th>
-                    <th>Tienda</th>
-                    <th>Dirección</th>
-                    <th class="text-center">Series</th>
-                    <th class="text-center">Vendedores</th>
-                    <th class="text-center">Estado</th>
-                    <th class="text-end pe-4">Acciones</th>
+                    <td colspan="7" class="text-center py-5 text-muted">
+                        <i class="bi bi-shop-window fs-2 d-block mb-2"></i>
+                        No se encontraron tiendas registradas.
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                @if (Model.Tiendas.Count == 0)
+            }
+            else
+            {
+                @foreach (var item in Model.Tiendas)
                 {
                     <tr>
-                        <td colspan="7" class="text-center py-5 text-muted">
-                            <i class="bi bi-shop-window fs-2 d-block mb-2"></i>
-                            No se encontraron tiendas registradas.
+                        <td class="ps-4 fw-semibold">@item.Codigo</td>
+                        <td>
+                            <div class="fw-medium">@item.Nombre</div>
+                            @if (!string.IsNullOrWhiteSpace(item.Telefono))
+                            {
+                                <small class="text-muted"><i class="bi bi-telephone me-1"></i>@item.Telefono</small>
+                            }
                         </td>
-                    </tr>
-                }
-                else
-                {
-                    @foreach (var item in Model.Tiendas)
-                    {
-                        <tr>
-                            <td class="ps-4 fw-semibold">@item.Codigo</td>
-                            <td>
-                                <div class="fw-medium">@item.Nombre</div>
-                                @if (!string.IsNullOrWhiteSpace(item.Telefono))
-                                {
-                                    <small class="text-muted"><i class="bi bi-telephone me-1"></i>@item.Telefono</small>
-                                }
-                            </td>
-                            <td>@item.Direccion</td>
-                            <td class="text-center text-nowrap">
-                                @if (!string.IsNullOrWhiteSpace(item.SerieBoleta))
-                                {
-                                    <span class="badge bg-primary">@item.SerieBoleta</span>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(item.SerieFactura))
-                                {
-                                    <span class="badge bg-dark">@item.SerieFactura</span>
-                                }
-                            </td>
-                            <td class="text-center">@item.TotalVendedores</td>
-                            <td class="text-center">
+                        <td>@item.Direccion</td>
+                        <td class="text-center text-nowrap">
+                            @if (!string.IsNullOrWhiteSpace(item.SerieBoleta))
+                            {
+                                <span class="badge bg-primary">@item.SerieBoleta</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.SerieFactura))
+                            {
+                                <span class="badge bg-dark">@item.SerieFactura</span>
+                            }
+                        </td>
+                        <td class="text-center">@item.TotalVendedores</td>
+                        <td class="text-center">
+                            @if (item.Activo)
+                            {
+                                <span class="badge bg-success">Activa</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactiva</span>
+                            }
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Editar" asp-route-id="@item.TiendaId"
+                                   class="btn btn-sm btn-primary" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+
                                 @if (item.Activo)
                                 {
-                                    <span class="badge bg-success">Activa</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-danger"
+                                            title="Desactivar"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalCambiarEstado"
+                                            data-id="@item.TiendaId"
+                                            data-nombre="@item.Nombre"
+                                            data-activo="false">
+                                        <i class="bi bi-slash-circle"></i>
+                                    </button>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary">Inactiva</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-success"
+                                            title="Activar"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalCambiarEstado"
+                                            data-id="@item.TiendaId"
+                                            data-nombre="@item.Nombre"
+                                            data-activo="true">
+                                        <i class="bi bi-check-circle"></i>
+                                    </button>
                                 }
-                            </td>
-                            <td class="text-end pe-4">
-                                <div class="d-inline-flex gap-1">
-                                    <a asp-action="Editar" asp-route-id="@item.TiendaId"
-                                       class="btn btn-sm btn-primary" title="Editar">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-
-                                    @if (item.Activo)
-                                    {
-                                        <form asp-action="CambiarEstado" method="post" class="d-inline form-desactivar">
-                                            <input type="hidden" name="id" value="@item.TiendaId" />
-                                            <input type="hidden" name="activo" value="false" />
-                                            <input type="hidden" name="busqueda" value="@Model.Busqueda" />
-                                            <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
-                                            <button type="submit" class="btn btn-sm btn-danger" title="Desactivar">
-                                                <i class="bi bi-slash-circle"></i>
-                                            </button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <form asp-action="CambiarEstado" method="post" class="d-inline">
-                                            <input type="hidden" name="id" value="@item.TiendaId" />
-                                            <input type="hidden" name="activo" value="true" />
-                                            <input type="hidden" name="busqueda" value="@Model.Busqueda" />
-                                            <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
-                                            <button type="submit" class="btn btn-sm btn-success" title="Activar">
-                                                <i class="bi bi-check-circle"></i>
-                                            </button>
-                                        </form>
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    }
+                            </div>
+                        </td>
+                    </tr>
                 }
-            </tbody>
-        </table>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="modal fade"
+     id="modalCambiarEstado"
+     tabindex="-1"
+     aria-labelledby="modalCambiarEstadoLabel"
+     aria-hidden="true"
+     data-mensaje-activar="¿Desea activar la tienda &quot;{nombre}&quot;?"
+     data-mensaje-desactivar="¿Desea desactivar la tienda &quot;{nombre}&quot;? Los vendedores asignados no podrán registrar ventas mientras esté inactiva.">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="modalCambiarEstadoLabel">Confirmar acción</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4">
+                <p class="mb-0" id="modalMensajeEstado"></p>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form asp-action="CambiarEstado" method="post" class="d-inline">
+                    <input type="hidden" name="id" id="inputEstadoId" />
+                    <input type="hidden" name="activo" id="inputEstadoActivo" />
+                    <input type="hidden" name="busqueda" value="@Model.Busqueda" />
+                    <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
+                    <button type="submit" class="btn" id="btnConfirmarEstado">Confirmar</button>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="~/js/tienda/index.js" asp-append-version="true"></script>
+    <script src="~/js/confirmar-estado.js" asp-append-version="true"></script>
 }

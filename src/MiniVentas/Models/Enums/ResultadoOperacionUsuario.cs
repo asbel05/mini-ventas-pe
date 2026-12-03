@@ -5,6 +5,7 @@
         Exito,
         UsuarioDuplicado,
         CodigoVendedorDuplicado,
+        DatosVentasIncompletos,
         TiendaInvalida,
         VendedorConVentas,
         NoEncontrado

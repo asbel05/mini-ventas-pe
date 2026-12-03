@@ -10,7 +10,7 @@ using MiniVentas.ViewModels.Acceso;
 
 namespace MiniVentas.Controllers
 {
-    public class AccesoController : Controller
+    public class AccesoController : ControladorBase
     {
         private readonly UsuarioDao _usuarioDao;
         private readonly IPasswordHasher<Usuario> _passwordHasher;
@@ -25,10 +25,9 @@ namespace MiniVentas.Controllers
         [AllowAnonymous]
         public IActionResult IniciarSesion(string? returnUrl = null)
         {
-            if (User.Identity != null && User.Identity.IsAuthenticated)
-            {
+            if (User.Identity is { IsAuthenticated: true })
                 return RedirectToAction("Index", "Home");
-            }
+
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }
 
@@ -39,22 +38,27 @@ namespace MiniVentas.Controllers
         {
             if (!ModelState.IsValid)
                 return View(modelo);
-            var usuario = await _usuarioDao.ObtenerPorNombreUsuario(modelo.NombreUsuario.Trim());
-            if (usuario == null || !usuario.Activo)
+
+            var usuario = await _usuarioDao.ObtenerPorNombreUsuario(modelo.NombreUsuario);
+            if (usuario is not { Activo: true })
             {
                 ModelState.AddModelError(string.Empty, "Usuario o contraseña incorrectos.");
                 return View(modelo);
             }
-            var resultado = _passwordHasher.VerifyHashedPassword(usuario, usuario.PasswordHash, modelo.Password);
-            if (resultado == PasswordVerificationResult.Failed)
+
+            var verificacion = _passwordHasher.VerifyHashedPassword(usuario, usuario.PasswordHash, modelo.Password);
+            if (verificacion == PasswordVerificationResult.Failed)
             {
                 ModelState.AddModelError(string.Empty, "Usuario o contraseña incorrectos.");
                 return View(modelo);
             }
+
             var principal = SesionUsuario.CrearPrincipal(usuario);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+
             if (!string.IsNullOrEmpty(modelo.ReturnUrl) && Url.IsLocalUrl(modelo.ReturnUrl))
                 return Redirect(modelo.ReturnUrl);
+
             return RedirectToAction("Index", "Home");
         }
 
@@ -64,7 +68,7 @@ namespace MiniVentas.Controllers
         public async Task<IActionResult> CerrarSesion()
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return RedirectToAction("IniciarSesion", "Acceso");
+            return RedirectToAction(nameof(IniciarSesion));
         }
 
         [HttpGet]

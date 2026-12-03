@@ -8,6 +8,7 @@ namespace MiniVentas.Data
     public class ClienteDao
     {
         private readonly ConexionBD _conexion;
+
         public ClienteDao(ConexionBD conexion)
         {
             _conexion = conexion;
@@ -20,24 +21,19 @@ namespace MiniVentas.Data
             using var command = new SqlCommand("ventas.sp_ListarClientes", connection);
 
             command.CommandType = CommandType.StoredProcedure;
-            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 160).Value = string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda.Trim();
-            command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value = string.IsNullOrWhiteSpace(tipoDocumento) ? DBNull.Value : tipoDocumento.Trim();
+            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 160).Value =
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
+            command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value =
+                string.IsNullOrWhiteSpace(tipoDocumento) ? DBNull.Value : tipoDocumento;
 
             await connection.OpenAsync();
             using var dr = await command.ExecuteReaderAsync();
 
             while (await dr.ReadAsync())
             {
-                lista.Add(new Cliente
-                {
-                    ClienteId = (int)dr["cliente_id"],
-                    TipoDocumento = (string)dr["tipo_documento"],
-                    NumeroDocumento = (string)dr["numero_documento"],
-                    Nombre = (string)dr["nombre"],
-                    OrigenDatos = (string)dr["origen_datos"],
-                    ConsultadoEn = dr["consultado_en"] == DBNull.Value ? null : (DateTime)dr["consultado_en"]
-                });
+                lista.Add(MapearCliente(dr));
             }
+
             return lista;
         }
 
@@ -54,62 +50,77 @@ namespace MiniVentas.Data
 
             if (!await dr.ReadAsync())
                 return null;
-            return new Cliente
-            {
-                ClienteId = (int)dr["cliente_id"],
-                TipoDocumento = (string)dr["tipo_documento"],
-                NumeroDocumento = (string)dr["numero_documento"],
-                Nombre = (string)dr["nombre"],
-                OrigenDatos = (string)dr["origen_datos"],
-                ConsultadoEn = dr["consultado_en"] == DBNull.Value ? null : (DateTime)dr["consultado_en"]
-            };
+
+            return MapearCliente(dr);
         }
 
         public async Task<ResultadoOperacionCliente> Crear(Cliente cliente)
         {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_CrearCliente", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value = cliente.TipoDocumento;
+            command.Parameters.Add("@numero_documento", SqlDbType.VarChar, 12).Value = cliente.NumeroDocumento;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 160).Value = cliente.Nombre;
+            command.Parameters.Add("@origen_datos", SqlDbType.VarChar, 12).Value = cliente.OrigenDatos;
+            command.Parameters.Add("@consultado_en", SqlDbType.DateTime2).Value =
+                cliente.ConsultadoEn.HasValue ? cliente.ConsultadoEn.Value : DBNull.Value;
+
+            await connection.OpenAsync();
+
             try
             {
-                using var connection = _conexion.ObtenerConexion();
-                using var command = new SqlCommand("ventas.sp_CrearCliente", connection);
-
-                command.CommandType = CommandType.StoredProcedure;
-                command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value = cliente.TipoDocumento;
-                command.Parameters.Add("@numero_documento", SqlDbType.VarChar, 12).Value = cliente.NumeroDocumento;
-                command.Parameters.Add("@nombre", SqlDbType.NVarChar, 160).Value = cliente.Nombre;
-                command.Parameters.Add("@origen_datos", SqlDbType.VarChar, 12).Value = cliente.OrigenDatos;
-                command.Parameters.Add("@consultado_en", SqlDbType.DateTime2).Value = cliente.ConsultadoEn.HasValue ? cliente.ConsultadoEn.Value : DBNull.Value;
-
-                await connection.OpenAsync();
-                await command.ExecuteScalarAsync();
+                cliente.ClienteId = Convert.ToInt32(await command.ExecuteScalarAsync());
                 return ResultadoOperacionCliente.Exito;
             }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
             {
                 return ResultadoOperacionCliente.DocumentoDuplicado;
             }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ReglaValidacionEntidad)
+            {
+                return ResultadoOperacionCliente.DocumentoInvalido;
+            }
         }
 
         public async Task<ResultadoOperacionCliente> Actualizar(Cliente cliente)
         {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ActualizarCliente", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@cliente_id", SqlDbType.Int).Value = cliente.ClienteId;
+            command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value = cliente.TipoDocumento;
+            command.Parameters.Add("@numero_documento", SqlDbType.VarChar, 12).Value = cliente.NumeroDocumento;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 160).Value = cliente.Nombre;
+
+            await connection.OpenAsync();
+
             try
             {
-                using var connection = _conexion.ObtenerConexion();
-                using var command = new SqlCommand("ventas.sp_ActualizarCliente", connection);
-
-                command.CommandType = CommandType.StoredProcedure;
-                command.Parameters.Add("@cliente_id", SqlDbType.Int).Value = cliente.ClienteId;
-                command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value = cliente.TipoDocumento;
-                command.Parameters.Add("@numero_documento", SqlDbType.VarChar, 12).Value = cliente.NumeroDocumento;
-                command.Parameters.Add("@nombre", SqlDbType.NVarChar, 160).Value = cliente.Nombre;
-
-                await connection.OpenAsync();
-                bool actualizado = (bool)(await command.ExecuteScalarAsync())!;
+                var resultado = await command.ExecuteScalarAsync();
+                bool actualizado = resultado is true;
                 return actualizado ? ResultadoOperacionCliente.Exito : ResultadoOperacionCliente.NoEncontrado;
             }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
             {
                 return ResultadoOperacionCliente.DocumentoDuplicado;
             }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ReglaValidacionEntidad)
+            {
+                return ResultadoOperacionCliente.DocumentoInvalido;
+            }
         }
+
+        private static Cliente MapearCliente(SqlDataReader dr) => new()
+        {
+            ClienteId = (int)dr["cliente_id"],
+            TipoDocumento = (string)dr["tipo_documento"],
+            NumeroDocumento = (string)dr["numero_documento"],
+            Nombre = (string)dr["nombre"],
+            OrigenDatos = (string)dr["origen_datos"],
+            ConsultadoEn = dr["consultado_en"] is DBNull ? null : (DateTime)dr["consultado_en"]
+        };
     }
 }

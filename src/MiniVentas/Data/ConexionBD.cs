@@ -8,7 +8,8 @@ namespace MiniVentas.Data
 
         public ConexionBD(IConfiguration configuration)
         {
-            _cadenaSql = configuration.GetConnectionString("CadenaSql");
+            _cadenaSql = configuration.GetConnectionString("CadenaSql")
+                ?? throw new InvalidOperationException("No se configuró la cadena de conexión 'CadenaSql'.");
         }
 
         public SqlConnection ObtenerConexion()

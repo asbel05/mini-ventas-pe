@@ -4,7 +4,7 @@ namespace MiniVentas.Models.Enums
     {
         Exito,
         DocumentoDuplicado,
+        DocumentoInvalido,
         NoEncontrado
     }
 }
-

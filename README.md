@@ -4,7 +4,7 @@ Aplicación web en **.NET 10** (**ASP.NET Core MVC**) y **SQL Server** para gest
 
 **Stack:** .NET 10 (`ASP.NET Core MVC` + Razor), Bootstrap 5.3.8, JavaScript nativo, autenticación por cookies (`CookieAuthenticationEvents`), ADO.NET (`Microsoft.Data.SqlClient` con Stored Procedures y TVPs) y SQL Server en Docker.
 
-**Estado actual:** Base de datos, autenticación, **Productos**, **Clientes** (Catálogo 06 SUNAT) y **Usuarios & Roles** implementados; Punto de Venta (POS), emisión simulada y despachos en progreso.
+**Estado actual:** Base de datos, autenticación, **Productos**, **Clientes** (Catálogo 06 SUNAT), **Tiendas** y **Usuarios & Roles** implementados; Punto de Venta (POS), emisión simulada y despachos en progreso.
 
 ---
 
@@ -52,14 +52,16 @@ Ejecuta los scripts de la carpeta `database/` en orden numérico (`01` al `10`):
 **En PowerShell:**
 ```powershell
 Get-ChildItem database\*.sql | Sort-Object Name | ForEach-Object {
-    Get-Content $_.FullName -Raw | docker exec -i mini-ventas-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "MiniVentas123!@" -C
+    docker cp $_.FullName "mini-ventas-sql:/tmp/$($_.Name)"
+    docker exec mini-ventas-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "MiniVentas123!@" -C -f 65001 -b -i "/tmp/$($_.Name)"
+    docker exec mini-ventas-sql rm -f "/tmp/$($_.Name)"
 }
 ```
 
 **En Bash:**
 ```bash
 for f in database/*.sql; do
-    docker exec -i mini-ventas-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "MiniVentas123!@" -C < "$f"
+    docker exec -i mini-ventas-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "MiniVentas123!@" -C -f 65001 -b < "$f"
 done
 ```
 

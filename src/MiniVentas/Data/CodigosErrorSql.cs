@@ -2,10 +2,31 @@ namespace MiniVentas.Data
 {
     public static class CodigosErrorSql
     {
-        // Registro duplicado en restricción PRIMARY KEY o UNIQUE (CONSTRAINT UQ_...)
+        public const int IndiceUnico = 2601;
         public const int RestriccionUnica = 2627;
 
-        // Registro duplicado en un índice único (CREATE UNIQUE INDEX)
-        public const int IndiceUnico = 2601;
+        public const int ReglaValidacionEntidad = 50001;
+        public const int TiendaSerieBoletaInvalida = 50002;
+        public const int TiendaSerieFacturaInvalida = 50003;
+        public const int UsuarioTiendaInvalida = 50004;
+        public const int UsuarioVendedorConVentas = 50005;
+
+        public const int VentaOperacionInvalida = 50010;
+        public const int VentaTiendaInvalida = 50011;
+        public const int VentaVendedorInvalido = 50012;
+        public const int VentaDetalleInvalido = 50013;
+        public const int VentaProductoInvalido = 50014;
+        public const int VentaClienteNoEncontrado = 50015;
+        public const int VentaFacturaRequiereRuc = 50016;
+        public const int VentaBoletaSuperaLimite = 50017;
+        public const int VentaPagoInvalido = 50018;
+        public const int VentaMedioPagoInvalido = 50019;
+        public const int VentaReferenciaPagoRequerida = 50020;
+        public const int VentaPagoDigitalExcedeTotal = 50021;
+        public const int VentaPagoInsuficiente = 50022;
+        public const int VentaDireccionEnvioRequerida = 50023;
+        public const int VentaModalidadEnvioInvalida = 50024;
+        public const int VentaTransportistaInvalido = 50025;
+        public const int VentaSerieNoConfigurada = 50026;
     }
 }

@@ -18,10 +18,10 @@ namespace MiniVentas.Security
         {
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.NameIdentifier, usuario.UsuarioId.ToString()),
-                new Claim(ClaimTypes.Name, usuario.NombreUsuario),
-                new Claim(ClaimNombreCompleto, usuario.Nombre),
-                new Claim(ClaimTypes.Role, usuario.RolCodigo)
+                new(ClaimTypes.NameIdentifier, usuario.UsuarioId.ToString()),
+                new(ClaimTypes.Name, usuario.NombreUsuario),
+                new(ClaimNombreCompleto, usuario.Nombre),
+                new(ClaimTypes.Role, usuario.RolCodigo)
             };
 
             if (usuario.VendedorId.HasValue)
@@ -44,6 +44,18 @@ namespace MiniVentas.Security
 
             var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             return new ClaimsPrincipal(identidad);
+        }
+
+        public static int? ObtenerUsuarioId(ClaimsPrincipal? user)
+        {
+            return int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        }
+
+        public static string ObtenerNombreCompleto(ClaimsPrincipal? user)
+        {
+            return user?.FindFirstValue(ClaimNombreCompleto)
+                ?? user?.Identity?.Name
+                ?? string.Empty;
         }
 
         public static int? ObtenerVendedorId(ClaimsPrincipal? user)

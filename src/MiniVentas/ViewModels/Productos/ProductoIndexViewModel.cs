@@ -6,7 +6,6 @@ namespace MiniVentas.ViewModels.Productos
     {
         public string? Busqueda { get; set; }
         public bool? SoloActivos { get; set; }
-        public List<Producto> Producto { get; set; } = [];
+        public List<Producto> Productos { get; set; } = [];
     }
 }
-

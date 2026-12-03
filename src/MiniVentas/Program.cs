@@ -1,12 +1,27 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Security;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+var culturaPeru = new CultureInfo("es-PE")
+{
+    NumberFormat =
+    {
+        NumberDecimalSeparator = ".",
+        CurrencyDecimalSeparator = ".",
+        NumberGroupSeparator = ",",
+        CurrencyGroupSeparator = ","
+    }
+};
+
+CultureInfo.DefaultThreadCurrentCulture = culturaPeru;
+CultureInfo.DefaultThreadCurrentUICulture = culturaPeru;
+
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddSingleton<ConexionBD>();
@@ -37,12 +52,18 @@ if (app.Environment.IsDevelopment())
     await dao.AsegurarUsuarioAdmin(hasher, tiendaDao);
 }
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(culturaPeru),
+    SupportedCultures = [culturaPeru],
+    SupportedUICultures = [culturaPeru]
+});
 
 app.UseHttpsRedirection();
 app.UseRouting();

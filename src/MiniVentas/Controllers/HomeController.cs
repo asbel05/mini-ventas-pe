@@ -1,21 +1,23 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniVentas.ViewModels.Shared;
+using System.Diagnostics;
 
-namespace MiniVentas.Controllers;
-
-[Authorize]
-public class HomeController : Controller
+namespace MiniVentas.Controllers
 {
-    public IActionResult Index()
+    [Authorize]
+    public class HomeController : ControladorBase
     {
-        return View();
-    }
+        [HttpGet]
+        public IActionResult Index()
+        {
+            return View();
+        }
 
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Error()
+        {
+            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        }
     }
 }

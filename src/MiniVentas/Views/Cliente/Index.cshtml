@@ -13,14 +13,6 @@
     </a>
 </div>
 
-@if (TempData["Exito"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>@TempData["Exito"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-}
-
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
@@ -35,10 +27,10 @@
                 <label asp-for="TipoDocumento" class="form-label small fw-semibold text-muted">Tipo de Documento</label>
                 <select asp-for="TipoDocumento" class="form-select">
                     <option value="">Todos</option>
-                    <option value="1">DNI</option>
-                    <option value="6">RUC</option>
-                    <option value="4">Carnet de Extranjería</option>
-                    <option value="7">Pasaporte</option>
+                    @foreach (var tipo in TipoDocumentoSunat.DisponiblesParaClientes)
+                    {
+                        <option value="@tipo.Codigo">@tipo.Abreviatura</option>
+                    }
                 </select>
             </div>
             <div class="col-md-3 d-flex gap-2">
@@ -54,72 +46,68 @@
     </div>
 </div>
 
-<div>
-    <div class="table-responsive">
-        <table class="table table-hover table-bordered align-middle">
-            <thead class="table-light">
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th class="ps-4">Tipo</th>
+                <th>N° Documento</th>
+                <th>Nombre / Razón Social</th>
+                <th class="text-center">Origen</th>
+                <th class="text-end pe-4">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Clientes.Count == 0)
+            {
                 <tr>
-                    <th class="ps-4">Tipo</th>
-                    <th>N° Documento</th>
-                    <th>Nombre / Razón Social</th>
-                    <th class="text-center">Origen</th>
-                    <th class="text-end pe-4">Acciones</th>
+                    <td colspan="5" class="text-center py-5 text-muted">
+                        <i class="bi bi-people fs-2 d-block mb-2"></i>
+                        No se encontraron clientes registrados.
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                @if (Model.Clientes.Count == 0)
+            }
+            else
+            {
+                @foreach (var item in Model.Clientes)
                 {
                     <tr>
-                        <td colspan="5" class="text-center py-5 text-muted">
-                            <i class="bi bi-people fs-2 d-block mb-2"></i>
-                            No se encontraron clientes registrados.
+                        <td class="ps-4">
+                            @if (item.TipoDocumento == TipoDocumentoSunat.Dni.Codigo)
+                            {
+                                <span class="badge bg-primary">DNI</span>
+                            }
+                            else if (item.TipoDocumento == TipoDocumentoSunat.Ruc.Codigo)
+                            {
+                                <span class="badge bg-dark">RUC</span>
+                            }
+                            else if (item.TipoDocumento == TipoDocumentoSunat.CarnetExtranjeria.Codigo)
+                            {
+                                <span class="badge bg-info text-dark">CE</span>
+                            }
+                            else if (item.TipoDocumento == TipoDocumentoSunat.Pasaporte.Codigo)
+                            {
+                                <span class="badge bg-secondary">PASAPORTE</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-dark border">@item.TipoDocumentoNombre</span>
+                            }
+                        </td>
+                        <td class="fw-semibold">@item.NumeroDocumento</td>
+                        <td class="fw-medium">@item.Nombre</td>
+                        <td class="text-center">
+                            <span class="badge bg-secondary">@item.OrigenDatos</span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <a asp-action="Editar" asp-route-id="@item.ClienteId"
+                               class="btn btn-sm btn-primary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
                         </td>
                     </tr>
                 }
-                else
-                {
-                    @foreach (var item in Model.Clientes)
-                    {
-                        <tr>
-                            <td class="ps-4">
-                                @if (item.TipoDocumento == "1")
-                                {
-                                    <span class="badge bg-primary">DNI</span>
-                                }
-                                else if (item.TipoDocumento == "6")
-                                {
-                                    <span class="badge bg-dark">RUC</span>
-                                }
-                                else if (item.TipoDocumento == "4")
-                                {
-                                    <span class="badge bg-info text-dark">CE</span>
-                                }
-                                else if (item.TipoDocumento == "7")
-                                {
-                                    <span class="badge bg-secondary">PASAPORTE</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-light text-dark border">@item.TipoDocumentoNombre</span>
-                                }
-                            </td>
-                            <td>
-                                <span>@item.NumeroDocumento</span>
-                            </td>
-                            <td class="fw-medium">@item.Nombre</td>
-                            <td class="text-center">
-                                <span class="badge bg-secondary">@item.OrigenDatos</span>
-                            </td>
-                            <td class="text-end pe-4">
-                                <a asp-action="Editar" asp-route-id="@item.ClienteId"
-                                   class="btn btn-sm btn-primary" title="Editar">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                            </td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
+            }
+        </tbody>
+    </table>
 </div>

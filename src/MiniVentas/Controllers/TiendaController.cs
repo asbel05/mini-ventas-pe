@@ -8,7 +8,7 @@ using MiniVentas.ViewModels.Tiendas;
 namespace MiniVentas.Controllers
 {
     [Authorize(Roles = "ADMIN")]
-    public class TiendaController : Controller
+    public class TiendaController : ControladorBase
     {
         private readonly TiendaDao _tiendaDao;
 
@@ -49,37 +49,16 @@ namespace MiniVentas.Controllers
             if (!ModelState.IsValid)
                 return View("Formulario", modelo);
 
-            var tienda = new Tienda
-            {
-                Codigo = modelo.Codigo,
-                Nombre = modelo.Nombre,
-                Direccion = modelo.Direccion,
-                Telefono = modelo.Telefono,
-                SerieBoleta = modelo.SerieBoleta,
-                SerieFactura = modelo.SerieFactura,
-                Activo = modelo.Activo
-            };
-
+            var tienda = MapearTienda(modelo);
             var resultado = await _tiendaDao.Crear(tienda);
-            if (resultado == ResultadoOperacionTienda.CodigoDuplicado)
+
+            if (resultado != ResultadoOperacionTienda.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.Codigo), "El código de tienda ya se encuentra registrado.");
+                AgregarErrorOperacion(resultado, modelo);
                 return View("Formulario", modelo);
             }
 
-            if (resultado == ResultadoOperacionTienda.SerieDuplicada)
-            {
-                ModelState.AddModelError(string.Empty, "Una de las series de comprobante (Boleta o Factura) ya está asignada a otra tienda.");
-                return View("Formulario", modelo);
-            }
-
-            if (resultado == ResultadoOperacionTienda.SerieInvalida)
-            {
-                ModelState.AddModelError(string.Empty, "Verifica el formato de las series (Boleta: B001, Factura: F001).");
-                return View("Formulario", modelo);
-            }
-
-            TempData["Exito"] = $"Tienda \"{tienda.Nombre.Trim().ToUpperInvariant()}\" creada correctamente con series {tienda.SerieBoleta!.Trim().ToUpperInvariant()} / {tienda.SerieFactura!.Trim().ToUpperInvariant()}.";
+            NotificarExito($"Tienda \"{tienda.Nombre.Trim().ToUpperInvariant()}\" creada correctamente con series {tienda.SerieBoleta!.Trim().ToUpperInvariant()} / {tienda.SerieFactura!.Trim().ToUpperInvariant()}.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -120,60 +99,83 @@ namespace MiniVentas.Controllers
                 return View("Formulario", modelo);
             }
 
-            var tienda = new Tienda
-            {
-                TiendaId = id,
-                Codigo = modelo.Codigo,
-                Nombre = modelo.Nombre,
-                Direccion = modelo.Direccion,
-                Telefono = modelo.Telefono,
-                Activo = modelo.Activo
-            };
-
+            var tienda = MapearTienda(modelo);
             var resultado = await _tiendaDao.Actualizar(tienda);
-            if (resultado == ResultadoOperacionTienda.CodigoDuplicado)
-            {
-                ModelState.AddModelError(nameof(modelo.Codigo), "El código de tienda ya pertenece a otra sucursal.");
-                await CargarDatosSoloLectura(id, modelo);
-                return View("Formulario", modelo);
-            }
-
-            if (resultado == ResultadoOperacionTienda.UltimaTiendaActiva)
-            {
-                ModelState.AddModelError(nameof(modelo.Activo), "No puedes desactivar la única tienda activa del sistema.");
-                await CargarDatosSoloLectura(id, modelo);
-                return View("Formulario", modelo);
-            }
 
             if (resultado == ResultadoOperacionTienda.NoEncontrado)
                 return NotFound();
 
-            TempData["Exito"] = $"Tienda \"{tienda.Nombre.Trim().ToUpperInvariant()}\" actualizada correctamente.";
+            if (resultado != ResultadoOperacionTienda.Exito)
+            {
+                AgregarErrorOperacion(resultado, modelo);
+                await CargarDatosSoloLectura(id, modelo);
+                return View("Formulario", modelo);
+            }
+
+            NotificarExito($"Tienda \"{tienda.Nombre.Trim().ToUpperInvariant()}\" actualizada correctamente.");
             return RedirectToAction(nameof(Index));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarEstado(int id, bool activo, string? busqueda, bool? soloActivos)
+        public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, bool? soloActivos)
         {
-            var resultado = await _tiendaDao.CambiarEstado(id, activo);
+            if (id <= 0 || activo is null)
+                return BadRequest();
+
+            var resultado = await _tiendaDao.CambiarEstado(id, activo.Value);
+            if (resultado == ResultadoOperacionTienda.NoEncontrado)
+                return NotFound();
 
             if (resultado == ResultadoOperacionTienda.UltimaTiendaActiva)
             {
-                TempData["Aviso"] = "No se puede desactivar la única tienda activa del sistema.";
+                NotificarAviso("No se puede desactivar la única tienda activa del sistema.");
             }
-            else if (resultado == ResultadoOperacionTienda.Exito)
+            else if (activo.Value)
             {
-                TempData["Exito"] = activo
-                    ? "Tienda activada correctamente."
-                    : "Tienda desactivada correctamente.";
+                NotificarExito("Tienda activada correctamente.");
             }
             else
             {
-                TempData["Aviso"] = "No se encontró la tienda solicitada.";
+                NotificarAviso("Tienda desactivada.");
             }
 
             return RedirectToAction(nameof(Index), new { busqueda, soloActivos });
+        }
+
+        private static Tienda MapearTienda(TiendaFormViewModel modelo) => new()
+        {
+            TiendaId = modelo.TiendaId,
+            Codigo = modelo.Codigo,
+            Nombre = modelo.Nombre,
+            Direccion = modelo.Direccion,
+            Telefono = modelo.Telefono,
+            SerieBoleta = modelo.SerieBoleta,
+            SerieFactura = modelo.SerieFactura,
+            Activo = modelo.Activo
+        };
+
+        private void AgregarErrorOperacion(ResultadoOperacionTienda resultado, TiendaFormViewModel modelo)
+        {
+            switch (resultado)
+            {
+                case ResultadoOperacionTienda.CodigoDuplicado:
+                    ModelState.AddModelError(
+                        nameof(modelo.Codigo),
+                        modelo.EsEdicion
+                            ? "El código de tienda ya pertenece a otra sucursal."
+                            : "El código de tienda ya se encuentra registrado.");
+                    break;
+                case ResultadoOperacionTienda.SerieDuplicada:
+                    ModelState.AddModelError(string.Empty, "Una de las series de comprobante (Boleta o Factura) ya está asignada a otra tienda.");
+                    break;
+                case ResultadoOperacionTienda.SerieInvalida:
+                    ModelState.AddModelError(string.Empty, "Verifica el formato de las series (Boleta: B001, Factura: F001).");
+                    break;
+                case ResultadoOperacionTienda.UltimaTiendaActiva:
+                    ModelState.AddModelError(nameof(modelo.Activo), "No puedes desactivar la única tienda activa del sistema.");
+                    break;
+            }
         }
 
         private async Task CargarDatosSoloLectura(int id, TiendaFormViewModel modelo)
