@@ -1,5 +1,6 @@
 ﻿@{
     var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var actionActual = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
 }
 
 <aside class="sidebar" id="sidebarNav">
@@ -53,7 +54,7 @@
                 </a>
                 <ul class="submenu">
                     <li>
-                        <a class="submenu-link" href="javascript:void(0);">
+                        <a class="submenu-link @(controllerActual == "Venta" && actionActual == "Pos" ? "active" : "")" asp-controller="Venta" asp-action="Pos">
                             <i class="bi bi-cart-plus"></i>
                             <span>Punto de Venta (POS)</span>
                         </a>

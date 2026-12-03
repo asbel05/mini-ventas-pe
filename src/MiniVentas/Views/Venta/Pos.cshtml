@@ -1,0 +1,306 @@
+@using System.Text.Json
+@model MiniVentas.ViewModels.Ventas.PosViewModel
+@{
+    ViewData["Title"] = "Punto de Venta (POS)";
+    var serieBoleta = Model.Series.FirstOrDefault(s => s.Tipo == "BOLETA");
+    var serieFactura = Model.Series.FirstOrDefault(s => s.Tipo == "FACTURA");
+    var jsonOpciones = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var contextoJson = JsonSerializer.Serialize(new
+    {
+        operacionId = Model.OperacionIdInicial,
+        tienda = Model.Tienda == null ? null : new
+        {
+            Model.Tienda.TiendaId,
+            Model.Tienda.Codigo,
+            Model.Tienda.Nombre,
+            Model.Tienda.Direccion,
+            Model.Tienda.Telefono
+        },
+        series = Model.Series,
+        mediosPago = Model.MediosPago,
+        transportistas = Model.Transportistas,
+        clienteVarios = Model.ClienteVarios,
+        urls = new
+        {
+            buscarProductos = Url.Action("BuscarProductos", "Venta"),
+            buscarClientes = Url.Action("BuscarClientes", "Venta"),
+            crearClienteRapido = Url.Action("CrearClienteRapido", "Venta"),
+            registrarVenta = Url.Action("Registrar", "Venta")
+        }
+    }, jsonOpciones);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/venta/pos.css" asp-append-version="true" />
+}
+
+@if (!Model.PuedeVender)
+{
+    <div class="row justify-content-center mt-4">
+        <div class="col-12 col-md-7 col-lg-6">
+            <div class="card">
+                <div class="card-body p-4 text-center">
+                    <i class="bi bi-shop-window fs-1 text-muted d-block mb-3"></i>
+                    <h4 class="fw-bold mb-2">Punto de Venta no disponible</h4>
+                    <p class="text-muted mb-4">@Model.MotivoBloqueo</p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Volver al Inicio</a>
+                        @if (User.IsInRole("ADMIN"))
+                        {
+                            <a asp-controller="Usuario" asp-action="Index" class="btn btn-primary">Gestionar Usuarios</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <form id="posAntiForgeryForm" class="d-none">
+        @Html.AntiForgeryToken()
+    </form>
+
+    <script type="application/json" id="posContextoData">@Html.Raw(contextoJson)</script>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h3 class="fw-bold mb-0">Punto de Venta</h3>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (serieBoleta != null)
+            {
+                <span class="badge bg-primary">Boleta · @serieBoleta.Serie</span>
+            }
+            @if (serieFactura != null)
+            {
+                <span class="badge bg-dark">Factura · @serieFactura.Serie</span>
+            }
+        </div>
+    </div>
+
+    <div class="pos-grid">
+        <section>
+            <div class="card mb-4">
+                <div class="card-body p-3">
+                    <label for="inputBuscarProducto" class="form-label">Buscar y agregar producto (SKU o nombre)</label>
+                    <div class="pos-search-wrapper" id="posSearchWrapper">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="search"
+                                   id="inputBuscarProducto"
+                                   class="form-control"
+                                   autocomplete="off"
+                                   autofocus
+                                   role="combobox"
+                                   aria-autocomplete="list"
+                                   aria-expanded="false"
+                                   aria-controls="posAutocompleteLista" />
+                            <button type="button" class="btn btn-secondary d-none" id="btnLimpiarBusqueda" title="Limpiar">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                        <div id="posAutocompleteLista" class="pos-autocomplete-dropdown d-none" role="listbox"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="fw-bold mb-0">Detalle del Pedido</h6>
+                    <span class="badge bg-primary mv-tabular" id="posCantidadItems">0 ítems</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-danger d-none" id="btnVaciarCarrito">
+                    <i class="bi bi-trash me-1"></i>Vaciar pedido
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">SKU</th>
+                            <th>Producto</th>
+                            <th class="text-end">P. Unit.</th>
+                            <th class="text-center">Cantidad</th>
+                            <th class="text-end">Importe</th>
+                            <th class="text-center">Quitar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posPedidoBody">
+                        <tr id="posCarritoVacio">
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-cart3 fs-2 d-block mb-2"></i>
+                                Busca un producto arriba para agregarlo al pedido.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="pos-panel-lateral">
+            <div class="card">
+                <div class="card-body p-3">
+                    <div class="mb-3">
+                        <div class="pos-seccion-titulo">Comprobante</div>
+                        <div class="pos-segmented" role="group" aria-label="Tipo de comprobante">
+                            <button type="button"
+                                    class="pos-segmented-btn @(Model.TieneSerieBoleta ? "active" : "")"
+                                    id="btnTipoBoleta"
+                                    data-tipo="BOLETA"
+                                    @(!Model.TieneSerieBoleta ? "disabled" : null)>
+                                <span>Boleta</span>
+                                @if (serieBoleta != null)
+                                {
+                                    <span class="pos-serie-tag">@serieBoleta.Serie</span>
+                                }
+                            </button>
+                            <button type="button"
+                                    class="pos-segmented-btn @(!Model.TieneSerieBoleta && Model.TieneSerieFactura ? "active" : "")"
+                                    id="btnTipoFactura"
+                                    data-tipo="FACTURA"
+                                    @(!Model.TieneSerieFactura ? "disabled" : null)>
+                                <span>Factura</span>
+                                @if (serieFactura != null)
+                                {
+                                    <span class="pos-serie-tag">@serieFactura.Serie</span>
+                                }
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 pt-3 border-top">
+                        <div class="pos-seccion-titulo">Cliente</div>
+                        <div class="pos-cliente-box">
+                            <div class="pos-cliente-info flex-grow-1">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="badge bg-secondary" id="posClienteBadge">VARIOS</span>
+                                    <span class="pos-cliente-doc" id="posClienteDoc">Sin documento</span>
+                                </div>
+                                <div class="pos-cliente-nombre" id="posClienteNombre">@Model.ClienteVarios?.Nombre</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <button type="button"
+                                        class="btn btn-sm btn-secondary d-none"
+                                        id="btnResetClienteVarios"
+                                        title="Usar CLIENTES VARIOS">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-primary"
+                                        id="btnAbrirModalCliente"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalClientePos">
+                                    Cambiar
+                                </button>
+                            </div>
+                        </div>
+                        <div id="posAlertaFiscal" class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-none" role="alert"></div>
+                    </div>
+
+                    <div class="pt-3 border-top">
+                        <div class="pos-seccion-titulo">Resumen</div>
+                        <div class="pos-resumen-box">
+                            <div class="pos-totales-row">
+                                <span>Subtotal</span>
+                                <span id="posSubtotal">S/ 0.00</span>
+                            </div>
+                            <div class="pos-totales-row">
+                                <span>IGV (18%)</span>
+                                <span id="posIgv">S/ 0.00</span>
+                            </div>
+                            <div class="pos-totales-row pos-totales-final">
+                                <span>Total</span>
+                                <span id="posTotal">S/ 0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <div class="modal fade" id="modalClientePos" tabindex="-1" aria-labelledby="modalClientePosLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold" id="modalClientePosLabel">Seleccionar Cliente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="pos-segmented mb-4" role="tablist">
+                        <button type="button" class="pos-segmented-btn active" id="tabBuscarClienteBtn" data-tab="buscar">
+                            <i class="bi bi-search"></i>
+                            <span>Buscar cliente</span>
+                        </button>
+                        <button type="button" class="pos-segmented-btn" id="tabNuevoClienteBtn" data-tab="nuevo">
+                            <i class="bi bi-person-plus"></i>
+                            <span>Nuevo cliente</span>
+                        </button>
+                    </div>
+
+                    <div id="panelBuscarCliente">
+                        <div class="d-flex gap-2 mb-3">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="search"
+                                       id="inputBuscarClienteModal"
+                                       class="form-control"
+                                       autocomplete="off"
+                                       aria-label="Buscar cliente por documento o nombre" />
+                            </div>
+                            <button type="button" class="btn btn-secondary text-nowrap" id="btnUsarClientesVariosModal">
+                                Clientes Varios
+                            </button>
+                        </div>
+
+                        <div id="modalClienteFiltroInfo" class="small text-muted mb-2 d-none"></div>
+                        <div id="listaResultadosClientes" class="d-grid gap-2"></div>
+                    </div>
+
+                    <div id="panelNuevoCliente" class="d-none">
+                        <form id="formClienteRapido" novalidate>
+                            <div id="errorClienteRapido" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-5">
+                                    <label for="rapidoTipoDoc" class="form-label">Tipo de Documento</label>
+                                    <select id="rapidoTipoDoc" class="form-select">
+                                        @foreach (var tipo in TipoDocumentoSunat.DisponiblesParaClientes)
+                                        {
+                                            <option value="@tipo.Codigo">@tipo.Etiqueta</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <label for="rapidoNumDoc" class="form-label">Número de Documento</label>
+                                    <input type="text" id="rapidoNumDoc" class="form-control text-uppercase" maxlength="12" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="rapidoNombre" class="form-label">Nombre Completo o Razón Social</label>
+                                <input type="text" id="rapidoNombre" class="form-control text-uppercase" maxlength="160" autocomplete="off" />
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary px-4" id="btnGuardarClienteRapido">
+                                    Guardar y seleccionar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.PuedeVender)
+    {
+        <script src="~/js/venta/pos.js" asp-append-version="true"></script>
+    }
+}
