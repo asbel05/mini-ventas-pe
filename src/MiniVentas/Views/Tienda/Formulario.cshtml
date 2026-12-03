@@ -21,25 +21,25 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label asp-for="Codigo" class="form-label fw-semibold"></label>
-                            <input asp-for="Codigo" class="form-control text-uppercase" maxlength="24" placeholder="TDA-02" autofocus />
+                            <input asp-for="Codigo" class="form-control text-uppercase" maxlength="24" autofocus />
                             <span asp-validation-for="Codigo" class="text-danger small"></span>
                         </div>
                         <div class="col-md-8">
                             <label asp-for="Nombre" class="form-label fw-semibold"></label>
-                            <input asp-for="Nombre" class="form-control text-uppercase" maxlength="120" placeholder="SUCURSAL NORTE" />
+                            <input asp-for="Nombre" class="form-control text-uppercase" maxlength="120" />
                             <span asp-validation-for="Nombre" class="text-danger small"></span>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label asp-for="Direccion" class="form-label fw-semibold"></label>
-                        <input asp-for="Direccion" class="form-control" maxlength="220" placeholder="Av. Alfredo Mendiola 1500, Lima" />
+                        <input asp-for="Direccion" class="form-control" maxlength="220" />
                         <span asp-validation-for="Direccion" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
                         <label asp-for="Telefono" class="form-label fw-semibold"></label>
-                        <input asp-for="Telefono" class="form-control" maxlength="20" placeholder="01-4567890" />
+                        <input asp-for="Telefono" class="form-control" maxlength="20" />
                         <span asp-validation-for="Telefono" class="text-danger small"></span>
                     </div>
 
@@ -59,19 +59,18 @@
                                     <small class="text-muted">Último correlativo: @Model.CorrelativoFactura</small>
                                 </div>
                             </div>
-                            <small class="text-muted d-block mt-2">Las series asignadas no se editan para mantener la continuidad de correlativos.</small>
                         }
                         else
                         {
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label asp-for="SerieBoleta" class="form-label fw-semibold"></label>
-                                    <input asp-for="SerieBoleta" class="form-control text-uppercase" maxlength="4" placeholder="B002" />
+                                    <input asp-for="SerieBoleta" class="form-control text-uppercase" maxlength="4" />
                                     <span asp-validation-for="SerieBoleta" class="text-danger small"></span>
                                 </div>
                                 <div class="col-md-6">
                                     <label asp-for="SerieFactura" class="form-label fw-semibold"></label>
-                                    <input asp-for="SerieFactura" class="form-control text-uppercase" maxlength="4" placeholder="F002" />
+                                    <input asp-for="SerieFactura" class="form-control text-uppercase" maxlength="4" />
                                     <span asp-validation-for="SerieFactura" class="text-danger small"></span>
                                 </div>
                             </div>
