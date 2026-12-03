@@ -8,10 +8,19 @@ IF EXISTS (SELECT 1 FROM seguridad.USUARIO WHERE rol_id = 1)
        WHERE u.rol_id = 1
    )
 BEGIN
-    INSERT INTO ventas.VENDEDOR (usuario_id, codigo_vendedor, zona_ventas)
-    SELECT TOP 1 usuario_id, 'VEN-ADMIN', N'SEDE PRINCIPAL'
-    FROM seguridad.USUARIO
-    WHERE rol_id = 1;
+    DECLARE @tienda_admin_id INT;
+    SELECT TOP 1 @tienda_admin_id = tienda_id
+    FROM ventas.TIENDA
+    WHERE activo = 1
+    ORDER BY tienda_id ASC;
+
+    IF @tienda_admin_id IS NOT NULL
+    BEGIN
+        INSERT INTO ventas.VENDEDOR (usuario_id, tienda_id, codigo_vendedor, zona_ventas)
+        SELECT TOP 1 usuario_id, @tienda_admin_id, 'VEN-ADMIN', N'SEDE PRINCIPAL'
+        FROM seguridad.USUARIO
+        WHERE rol_id = 1;
+    END
 END
 GO
 
@@ -107,8 +116,14 @@ BEGIN
 
     IF @codigo_vendedor IS NOT NULL AND @zona_ventas IS NOT NULL
     BEGIN
-        INSERT INTO ventas.VENDEDOR (usuario_id, codigo_vendedor, zona_ventas)
-        VALUES (@nuevo_usuario_id, @codigo_vendedor, @zona_ventas);
+        DECLARE @tienda_defecto_id INT;
+        SELECT TOP 1 @tienda_defecto_id = tienda_id
+        FROM ventas.TIENDA
+        WHERE activo = 1
+        ORDER BY tienda_id ASC;
+
+        INSERT INTO ventas.VENDEDOR (usuario_id, tienda_id, codigo_vendedor, zona_ventas)
+        VALUES (@nuevo_usuario_id, @tienda_defecto_id, @codigo_vendedor, @zona_ventas);
     END
 
     COMMIT TRAN;
@@ -168,8 +183,14 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO ventas.VENDEDOR (usuario_id, codigo_vendedor, zona_ventas)
-            VALUES (@usuario_id, @codigo_vendedor, @zona_ventas);
+            DECLARE @tienda_defecto_id INT;
+            SELECT TOP 1 @tienda_defecto_id = tienda_id
+            FROM ventas.TIENDA
+            WHERE activo = 1
+            ORDER BY tienda_id ASC;
+
+            INSERT INTO ventas.VENDEDOR (usuario_id, tienda_id, codigo_vendedor, zona_ventas)
+            VALUES (@usuario_id, @tienda_defecto_id, @codigo_vendedor, @zona_ventas);
         END
     END
 

@@ -1,6 +1,10 @@
 USE MiniVentas;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 
 -- ESQUEMA SEGURIDAD
 IF OBJECT_ID(N'seguridad.ROL', N'U') IS NULL
@@ -51,17 +55,34 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID(N'ventas.TIENDA', N'U') IS NULL
+BEGIN
+    CREATE TABLE ventas.TIENDA (
+        tienda_id INT IDENTITY(1,1) NOT NULL,
+        codigo VARCHAR(24) NOT NULL,
+        nombre NVARCHAR(120) NOT NULL,
+        direccion NVARCHAR(220) NOT NULL,
+        telefono VARCHAR(20) NULL,
+        activo BIT NOT NULL CONSTRAINT DF_TIENDA_activo DEFAULT (1),
+        CONSTRAINT PK_TIENDA PRIMARY KEY (tienda_id),
+        CONSTRAINT UQ_TIENDA_codigo UNIQUE (codigo)
+    );
+END
+GO
+
 IF OBJECT_ID(N'ventas.VENDEDOR', N'U') IS NULL
 BEGIN
     CREATE TABLE ventas.VENDEDOR (
         vendedor_id INT IDENTITY(1,1) NOT NULL,
         usuario_id INT NOT NULL,
+        tienda_id INT NOT NULL,
         codigo_vendedor VARCHAR(24) NOT NULL,
         zona_ventas NVARCHAR(80) NOT NULL,
         CONSTRAINT PK_VENDEDOR PRIMARY KEY (vendedor_id),
         CONSTRAINT UQ_VENDEDOR_usuario_id UNIQUE (usuario_id),
         CONSTRAINT UQ_VENDEDOR_codigo UNIQUE (codigo_vendedor),
-        CONSTRAINT FK_VENDEDOR_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id)
+        CONSTRAINT FK_VENDEDOR_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id),
+        CONSTRAINT FK_VENDEDOR_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id)
     );
 END
 GO
@@ -97,6 +118,7 @@ IF OBJECT_ID(N'ventas.PEDIDO', N'U') IS NULL
 BEGIN
     CREATE TABLE ventas.PEDIDO (
         pedido_id INT IDENTITY(1,1) NOT NULL,
+        tienda_id INT NOT NULL,
         cliente_id INT NOT NULL,
         vendedor_id INT NOT NULL,
         registrado_en DATETIME2 NOT NULL CONSTRAINT DF_PEDIDO_registrado_en DEFAULT (SYSUTCDATETIME()),
@@ -106,6 +128,7 @@ BEGIN
         operacion_id UNIQUEIDENTIFIER NOT NULL, -- Clave de idempotencia contra doble clic
         CONSTRAINT PK_PEDIDO PRIMARY KEY (pedido_id),
         CONSTRAINT UQ_PEDIDO_operacion_id UNIQUE (operacion_id),
+        CONSTRAINT FK_PEDIDO_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id),
         CONSTRAINT FK_PEDIDO_CLIENTE FOREIGN KEY (cliente_id) REFERENCES ventas.CLIENTE(cliente_id),
         CONSTRAINT FK_PEDIDO_VENDEDOR FOREIGN KEY (vendedor_id) REFERENCES ventas.VENDEDOR(vendedor_id),
         CONSTRAINT FK_PEDIDO_ESTADO FOREIGN KEY (pedido_estado_id) REFERENCES ventas.PEDIDO_ESTADO(pedido_estado_id)
@@ -192,13 +215,28 @@ IF OBJECT_ID(N'facturacion.SERIE_COMPROBANTE', N'U') IS NULL
 BEGIN
     CREATE TABLE facturacion.SERIE_COMPROBANTE (
         serie_comprobante_id INT IDENTITY(1,1) NOT NULL,
+        tienda_id INT NOT NULL,
         tipo VARCHAR(8) NOT NULL, -- BOLETA, FACTURA
         serie CHAR(4) NOT NULL, -- B001, F001
         ultimo_correlativo INT NOT NULL CONSTRAINT DF_SERIE_ultimo_correlativo DEFAULT (0),
         activo BIT NOT NULL CONSTRAINT DF_SERIE_activo DEFAULT (1),
         CONSTRAINT PK_SERIE_COMPROBANTE PRIMARY KEY (serie_comprobante_id),
-        CONSTRAINT UQ_SERIE_tipo_serie UNIQUE (tipo, serie)
+        CONSTRAINT UQ_SERIE_tipo_serie UNIQUE (tipo, serie),
+        CONSTRAINT FK_SERIE_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id)
     );
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE name = N'UX_SERIE_tienda_tipo_activa'
+      AND object_id = OBJECT_ID(N'facturacion.SERIE_COMPROBANTE')
+)
+BEGIN
+    CREATE UNIQUE INDEX UX_SERIE_tienda_tipo_activa
+        ON facturacion.SERIE_COMPROBANTE (tienda_id, tipo)
+        WHERE activo = 1;
 END
 GO
 

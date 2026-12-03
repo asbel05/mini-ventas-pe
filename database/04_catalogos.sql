@@ -1,6 +1,10 @@
 USE MiniVentas;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- Roles
 IF NOT EXISTS (SELECT 1 FROM seguridad.ROL WHERE rol_id = 1)
     INSERT INTO seguridad.ROL (rol_id, codigo, nombre) VALUES (1, 'ADMIN', 'Administrador');
@@ -50,12 +54,25 @@ IF NOT EXISTS (SELECT 1 FROM facturacion.COMPROBANTE_ESTADO WHERE comprobante_es
     INSERT INTO facturacion.COMPROBANTE_ESTADO (comprobante_estado_id, codigo, nombre) VALUES (3, 'RECHAZADO', 'Rechazado');
 GO
 
+-- Tienda Principal Inicial
+IF NOT EXISTS (SELECT 1 FROM ventas.TIENDA WHERE codigo = 'TDA-01')
+    INSERT INTO ventas.TIENDA (codigo, nombre, direccion, telefono, activo)
+    VALUES ('TDA-01', N'SEDE PRINCIPAL', N'Av. Principal 100, Lima', NULL, 1);
+GO
+
 -- Series Iniciales de Facturación Electrónica
+DECLARE @tienda_principal_id INT;
+SELECT TOP 1 @tienda_principal_id = tienda_id
+FROM ventas.TIENDA
+WHERE codigo = 'TDA-01';
+
 IF NOT EXISTS (SELECT 1 FROM facturacion.SERIE_COMPROBANTE WHERE tipo = 'BOLETA' AND serie = 'B001')
-    INSERT INTO facturacion.SERIE_COMPROBANTE (tipo, serie, ultimo_correlativo, activo) VALUES ('BOLETA', 'B001', 0, 1);
+    INSERT INTO facturacion.SERIE_COMPROBANTE (tienda_id, tipo, serie, ultimo_correlativo, activo)
+    VALUES (@tienda_principal_id, 'BOLETA', 'B001', 0, 1);
 
 IF NOT EXISTS (SELECT 1 FROM facturacion.SERIE_COMPROBANTE WHERE tipo = 'FACTURA' AND serie = 'F001')
-    INSERT INTO facturacion.SERIE_COMPROBANTE (tipo, serie, ultimo_correlativo, activo) VALUES ('FACTURA', 'F001', 0, 1);
+    INSERT INTO facturacion.SERIE_COMPROBANTE (tienda_id, tipo, serie, ultimo_correlativo, activo)
+    VALUES (@tienda_principal_id, 'FACTURA', 'F001', 0, 1);
 GO
 
 -- Estados de Envío (Despacho)
