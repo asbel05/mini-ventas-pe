@@ -88,21 +88,14 @@ namespace MiniVentas.Data
             }
         }
 
-        public async Task<ResultadoOperacionProducto> Actualizar(
-            Producto producto,
-            int? usuarioId = null,
-            string? motivoCambioPrecio = null)
+        public async Task<ResultadoOperacionProducto> Actualizar(Producto producto)
         {
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("ventas.sp_ActualizarProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = producto.ProductoId;
-            AgregarParametrosProducto(command, producto);
-            command.Parameters.Add("@usuario_id", SqlDbType.Int).Value =
-                usuarioId.HasValue ? usuarioId.Value : DBNull.Value;
-            command.Parameters.Add("@motivo_cambio_precio", SqlDbType.NVarChar, 160).Value =
-                string.IsNullOrWhiteSpace(motivoCambioPrecio) ? DBNull.Value : motivoCambioPrecio.Trim();
+            AgregarParametrosFichaProducto(command, producto);
 
             await connection.OpenAsync();
 
@@ -120,6 +113,39 @@ namespace MiniVentas.Data
             {
                 return ClasificarDuplicadoProducto(ex);
             }
+        }
+
+        public async Task<ResultadoOperacionProducto> ActualizarPrecio(
+            int productoId,
+            decimal precioVenta,
+            decimal? precioCosto,
+            int? usuarioId,
+            string? motivo)
+        {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ActualizarPrecioProducto", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
+
+            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
+            paramPrecio.Precision = 12;
+            paramPrecio.Scale = 2;
+            paramPrecio.Value = precioVenta;
+
+            var paramCosto = command.Parameters.Add("@precio_costo", SqlDbType.Decimal);
+            paramCosto.Precision = 12;
+            paramCosto.Scale = 2;
+            paramCosto.Value = precioCosto.HasValue ? precioCosto.Value : DBNull.Value;
+
+            command.Parameters.Add("@usuario_id", SqlDbType.Int).Value =
+                usuarioId.HasValue ? usuarioId.Value : DBNull.Value;
+            command.Parameters.Add("@motivo", SqlDbType.NVarChar, 160).Value =
+                string.IsNullOrWhiteSpace(motivo) ? DBNull.Value : motivo.Trim();
+
+            await connection.OpenAsync();
+            var resultado = await command.ExecuteScalarAsync();
+            return resultado is true ? ResultadoOperacionProducto.Exito : ResultadoOperacionProducto.NoEncontrado;
         }
 
         public async Task<ResultadoOperacionProducto> CambiarEstado(int productoId, bool activo)
@@ -231,16 +257,10 @@ namespace MiniVentas.Data
             return resultado is true ? ResultadoOperacionCategoria.Exito : ResultadoOperacionCategoria.NoEncontrado;
         }
 
-        private static void AgregarParametrosProducto(SqlCommand command, Producto producto)
+        private static void AgregarParametrosFichaProducto(SqlCommand command, Producto producto)
         {
             command.Parameters.Add("@sku", SqlDbType.VarChar, 32).Value = producto.Sku;
             command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = producto.Nombre;
-
-            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
-            paramPrecio.Precision = 12;
-            paramPrecio.Scale = 2;
-            paramPrecio.Value = producto.PrecioVenta;
-
             command.Parameters.Add("@activo", SqlDbType.Bit).Value = producto.Activo;
             command.Parameters.Add("@categoria_id", SqlDbType.Int).Value =
                 producto.CategoriaId.HasValue ? producto.CategoriaId.Value : DBNull.Value;
@@ -252,13 +272,22 @@ namespace MiniVentas.Data
                 string.IsNullOrWhiteSpace(producto.UnidadMedida) ? UnidadMedidaSunat.Unidad.Codigo : producto.UnidadMedida.Trim();
             command.Parameters.Add("@tipo_afectacion_igv", SqlDbType.Char, 2).Value =
                 string.IsNullOrWhiteSpace(producto.TipoAfectacionIgv) ? TipoAfectacionIgvSunat.Gravado.Codigo : producto.TipoAfectacionIgv.Trim();
+            command.Parameters.Add("@controla_stock", SqlDbType.Bit).Value = producto.ControlaStock;
+        }
+
+        private static void AgregarParametrosProducto(SqlCommand command, Producto producto)
+        {
+            AgregarParametrosFichaProducto(command, producto);
+
+            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
+            paramPrecio.Precision = 12;
+            paramPrecio.Scale = 2;
+            paramPrecio.Value = producto.PrecioVenta;
 
             var paramCosto = command.Parameters.Add("@precio_costo", SqlDbType.Decimal);
             paramCosto.Precision = 12;
             paramCosto.Scale = 2;
             paramCosto.Value = producto.PrecioCosto.HasValue ? producto.PrecioCosto.Value : DBNull.Value;
-
-            command.Parameters.Add("@controla_stock", SqlDbType.Bit).Value = producto.ControlaStock;
         }
 
         private static ResultadoOperacionProducto ClasificarDuplicadoProducto(SqlException ex)

@@ -4,6 +4,7 @@ using MiniVentas.Data;
 using MiniVentas.Dtos.Comun;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
+using MiniVentas.Security;
 using MiniVentas.ViewModels.Productos;
 
 namespace MiniVentas.Controllers
@@ -124,17 +125,31 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
-        public IActionResult Crear()
+        public async Task<IActionResult> Crear()
         {
-            return View("Formulario", new ProductoFormViewModel { Activo = true });
+            var modelo = new ProductoFormViewModel
+            {
+                Activo = true,
+                ControlaStock = true,
+                UnidadMedida = UnidadMedidaSunat.Unidad.Codigo,
+                TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo,
+                Categorias = await _productoDao.ListarCategorias(soloActivas: true)
+            };
+
+            return View("Formulario", modelo);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(ProductoFormViewModel modelo)
         {
+            NormalizarReglasFormulario(modelo);
+
             if (!ModelState.IsValid)
+            {
+                modelo.Categorias = await _productoDao.ListarCategorias(soloActivas: true);
                 return View("Formulario", modelo);
+            }
 
             var producto = MapearProducto(modelo);
             var resultado = await _productoDao.Crear(producto);
@@ -142,6 +157,7 @@ namespace MiniVentas.Controllers
             if (resultado != ResultadoOperacionProducto.Exito)
             {
                 AgregarErrorOperacion(resultado, modelo);
+                modelo.Categorias = await _productoDao.ListarCategorias(soloActivas: true);
                 return View("Formulario", modelo);
             }
 
@@ -160,9 +176,17 @@ namespace MiniVentas.Controllers
             {
                 ProductoId = producto.ProductoId,
                 Sku = producto.Sku,
+                CodigoBarras = producto.CodigoBarras,
                 Nombre = producto.Nombre,
-                PrecioVenta = producto.PrecioVenta,
-                Activo = producto.Activo
+                Marca = producto.Marca,
+                CategoriaId = producto.CategoriaId,
+                UnidadMedida = producto.UnidadMedida,
+                TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo,
+                PrecioVentaActual = producto.PrecioVenta,
+                PrecioCostoActual = producto.PrecioCosto,
+                ControlaStock = producto.ControlaStock,
+                Activo = producto.Activo,
+                Categorias = await ObtenerCategoriasParaEdicion(producto.CategoriaId)
             };
             return View("Formulario", modelo);
         }
@@ -174,8 +198,13 @@ namespace MiniVentas.Controllers
             if (id != modelo.ProductoId)
                 return BadRequest();
 
+            NormalizarReglasFormulario(modelo);
+
             if (!ModelState.IsValid)
+            {
+                await CargarContextoEdicion(modelo);
                 return View("Formulario", modelo);
+            }
 
             var producto = MapearProducto(modelo);
             var resultado = await _productoDao.Actualizar(producto);
@@ -186,10 +215,76 @@ namespace MiniVentas.Controllers
             if (resultado != ResultadoOperacionProducto.Exito)
             {
                 AgregarErrorOperacion(resultado, modelo);
+                await CargarContextoEdicion(modelo);
                 return View("Formulario", modelo);
             }
 
-            NotificarExito($"Producto \"{producto.Nombre.Trim()}\" actualizado correctamente.");
+            NotificarExito($"Ficha del producto \"{producto.Nombre.Trim()}\" actualizada correctamente.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> EditarPrecio(int id)
+        {
+            var producto = await _productoDao.ObtenerPorId(id);
+            if (producto == null)
+                return NotFound();
+
+            var modelo = new ProductoPrecioViewModel
+            {
+                ProductoId = producto.ProductoId,
+                Sku = producto.Sku,
+                Nombre = producto.Nombre,
+                Marca = producto.Marca,
+                CategoriaNombre = producto.CategoriaNombre,
+                PrecioVentaActual = producto.PrecioVenta,
+                PrecioCostoActual = producto.PrecioCosto,
+                PrecioVenta = producto.PrecioVenta,
+                PrecioCosto = producto.PrecioCosto,
+                Historial = await _productoDao.ListarHistorialPrecios(producto.ProductoId)
+            };
+
+            return View(modelo);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditarPrecio(int id, ProductoPrecioViewModel modelo)
+        {
+            if (id != modelo.ProductoId)
+                return BadRequest();
+
+            var productoActual = await _productoDao.ObtenerPorId(id);
+            if (productoActual == null)
+                return NotFound();
+
+            if (!ModelState.IsValid)
+            {
+                await CompletarContextoPrecio(modelo, productoActual);
+                return View(modelo);
+            }
+
+            bool sinCambios = productoActual.PrecioVenta == modelo.PrecioVenta!.Value
+                && productoActual.PrecioCosto == modelo.PrecioCosto;
+
+            if (sinCambios)
+            {
+                NotificarAviso($"No se detectaron cambios de precio ni costo para \"{productoActual.Sku}\".");
+                return RedirectToAction(nameof(Index));
+            }
+
+            var usuarioId = SesionUsuario.ObtenerUsuarioId(User);
+            var resultado = await _productoDao.ActualizarPrecio(
+                id,
+                modelo.PrecioVenta!.Value,
+                modelo.PrecioCosto,
+                usuarioId,
+                modelo.Motivo);
+
+            if (resultado == ResultadoOperacionProducto.NoEncontrado)
+                return NotFound();
+
+            NotificarExito($"Precio del producto \"{productoActual.Sku}\" actualizado a S/ {modelo.PrecioVenta.Value:N2}.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -217,12 +312,58 @@ namespace MiniVentas.Controllers
             return RedirectToAction(nameof(Index), new { busqueda, soloActivos, categoriaId });
         }
 
+        private async Task CargarContextoEdicion(ProductoFormViewModel modelo)
+        {
+            modelo.Categorias = await ObtenerCategoriasParaEdicion(modelo.CategoriaId);
+            var actual = await _productoDao.ObtenerPorId(modelo.ProductoId);
+            if (actual != null)
+            {
+                modelo.PrecioVentaActual = actual.PrecioVenta;
+                modelo.PrecioCostoActual = actual.PrecioCosto;
+            }
+        }
+
+        private async Task CompletarContextoPrecio(ProductoPrecioViewModel modelo, Producto actual)
+        {
+            modelo.Sku = actual.Sku;
+            modelo.Nombre = actual.Nombre;
+            modelo.Marca = actual.Marca;
+            modelo.CategoriaNombre = actual.CategoriaNombre;
+            modelo.PrecioVentaActual = actual.PrecioVenta;
+            modelo.PrecioCostoActual = actual.PrecioCosto;
+            modelo.Historial = await _productoDao.ListarHistorialPrecios(actual.ProductoId);
+        }
+
+        private async Task<List<Categoria>> ObtenerCategoriasParaEdicion(int? categoriaActualId)
+        {
+            var todas = await _productoDao.ListarCategorias();
+            return todas
+                .Where(c => c.Activo || c.CategoriaId == categoriaActualId)
+                .ToList();
+        }
+
+        private static void NormalizarReglasFormulario(ProductoFormViewModel modelo)
+        {
+            modelo.TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo;
+            if (UnidadMedidaSunat.Obtener(modelo.UnidadMedida).EsServicio)
+            {
+                modelo.ControlaStock = false;
+            }
+        }
+
         private static Producto MapearProducto(ProductoFormViewModel modelo) => new()
         {
             ProductoId = modelo.ProductoId,
             Sku = modelo.Sku,
+            CodigoBarras = modelo.CodigoBarras,
             Nombre = modelo.Nombre,
-            PrecioVenta = modelo.PrecioVenta!.Value,
+            Marca = modelo.Marca,
+            CategoriaId = modelo.CategoriaId,
+            UnidadMedida = modelo.UnidadMedida,
+            TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo,
+            PrecioCosto = modelo.PrecioCosto,
+            PrecioVenta = modelo.PrecioVenta ?? 0m,
+            ControlaStock = modelo.ControlaStock,
             Activo = modelo.Activo
         };
 

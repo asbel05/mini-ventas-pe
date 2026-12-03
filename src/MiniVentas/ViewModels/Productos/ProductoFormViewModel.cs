@@ -33,15 +33,12 @@ namespace MiniVentas.ViewModels.Productos
         [Display(Name = "Unidad de Medida (Cat. 03 SUNAT)")]
         public string UnidadMedida { get; set; } = UnidadMedidaSunat.Unidad.Codigo;
 
-        [Required(ErrorMessage = "La afectación IGV es obligatoria.")]
-        [Display(Name = "Afectación IGV (Cat. 07 SUNAT)")]
         public string TipoAfectacionIgv { get; set; } = TipoAfectacionIgvSunat.Gravado.Codigo;
 
         [Range(typeof(decimal), "0.00", "99999999.99", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "El precio de costo no puede ser negativo.")]
         [Display(Name = "Precio de Costo (S/)")]
         public decimal? PrecioCosto { get; set; }
 
-        [Required(ErrorMessage = "El precio de venta es obligatorio.")]
         [Range(typeof(decimal), "0.10", "99999999.99", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "El precio de venta debe ser al menos S/ 0.10.")]
         [Display(Name = "Precio de Venta (S/)")]
         public decimal? PrecioVenta { get; set; }
@@ -52,9 +49,8 @@ namespace MiniVentas.ViewModels.Productos
         [Display(Name = "Producto activo")]
         public bool Activo { get; set; } = true;
 
-        [StringLength(160, ErrorMessage = "El motivo no puede superar los 160 caracteres.")]
-        [Display(Name = "Motivo de cambio de precio (opcional)")]
-        public string? MotivoCambioPrecio { get; set; }
+        public decimal? PrecioVentaActual { get; set; }
+        public decimal? PrecioCostoActual { get; set; }
 
         public List<Categoria> Categorias { get; set; } = [];
 
@@ -62,18 +58,18 @@ namespace MiniVentas.ViewModels.Productos
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            if (!EsEdicion && !PrecioVenta.HasValue)
+            {
+                yield return new ValidationResult(
+                    "El precio de venta es obligatorio.",
+                    [nameof(PrecioVenta)]);
+            }
+
             if (!UnidadMedidaSunat.EsValida(UnidadMedida))
             {
                 yield return new ValidationResult(
                     "Selecciona una unidad de medida SUNAT válida.",
                     [nameof(UnidadMedida)]);
-            }
-
-            if (!TipoAfectacionIgvSunat.EsValido(TipoAfectacionIgv))
-            {
-                yield return new ValidationResult(
-                    "Selecciona un tipo de afectación IGV válido.",
-                    [nameof(TipoAfectacionIgv)]);
             }
         }
     }

@@ -1,0 +1,168 @@
+@using System.Globalization
+@model MiniVentas.ViewModels.Productos.ProductoPrecioViewModel
+@{
+    ViewData["Title"] = $"Actualizar Precio · {Model.Sku}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-9 col-xl-8">
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <div class="mv-breadcrumb">
+                    <a asp-action="Index">Productos</a> / Actualizar Precio
+                </div>
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-4">
+                    <div>
+                        <h4 class="fw-bold mb-1">Actualizar Precio</h4>
+                        <div class="small text-muted">
+                            <span class="fw-semibold text-dark">@Model.Sku</span> · @Model.Nombre
+                            @if (!string.IsNullOrWhiteSpace(Model.Marca) || !string.IsNullOrWhiteSpace(Model.CategoriaNombre))
+                            {
+                                <span> · @(string.Join(" · ", new[] { Model.Marca, Model.CategoriaNombre }.Where(x => !string.IsNullOrWhiteSpace(x))))</span>
+                            }
+                        </div>
+                    </div>
+                    <a asp-action="Editar" asp-route-id="@Model.ProductoId" class="btn btn-sm btn-secondary">
+                        <i class="bi bi-pencil me-1"></i>Editar ficha
+                    </a>
+                </div>
+
+                <div class="mv-inset mb-4">
+                    <div class="row g-3 small mv-tabular">
+                        <div class="col-6">
+                            <div class="text-muted">Precio de venta actual (inc. IGV)</div>
+                            <div class="fs-5 fw-bold">S/ @Model.PrecioVentaActual.ToString("N2")</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted">Precio de costo actual</div>
+                            <div class="fs-5 fw-semibold">
+                                @(Model.PrecioCostoActual.HasValue ? $"S/ {Model.PrecioCostoActual.Value:N2}" : "No registrado")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <form asp-action="EditarPrecio" asp-route-id="@Model.ProductoId" method="post">
+                    <input type="hidden" asp-for="ProductoId" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="PrecioCosto" class="form-label"></label>
+                            <div class="input-group">
+                                <span class="input-group-text">S/</span>
+                                <input asp-for="PrecioCosto" type="number" step="0.01" min="0"
+                                       value="@(Model.PrecioCosto?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                       class="form-control" />
+                            </div>
+                            <span asp-validation-for="PrecioCosto" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="PrecioVenta" class="form-label"></label>
+                            <div class="input-group">
+                                <span class="input-group-text">S/</span>
+                                <input asp-for="PrecioVenta" type="number" step="0.01" min="0.10"
+                                       data-precio-actual="@Model.PrecioVentaActual.ToString("0.00", CultureInfo.InvariantCulture)"
+                                       value="@(Model.PrecioVenta?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                       class="form-control" autofocus />
+                            </div>
+                            <span asp-validation-for="PrecioVenta" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mv-inset mb-3">
+                        <div class="row g-2 small mv-tabular">
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted">Valor sin IGV</div>
+                                <div class="fw-semibold" id="calcValorSinIgv">S/ 0.00</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted">IGV (18%)</div>
+                                <div class="fw-semibold" id="calcIgv">S/ 0.00</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted">Margen bruto</div>
+                                <div class="fw-semibold" id="calcMargen">—</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted">Variación precio</div>
+                                <div class="fw-semibold" id="calcVariacion">Sin cambio</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Motivo" class="form-label"></label>
+                        <input asp-for="Motivo" class="form-control" maxlength="160" />
+                        <div class="form-text">Quedará registrado junto a tu usuario en el historial de precios.</div>
+                        <span asp-validation-for="Motivo" class="text-danger small"></span>
+                    </div>
+
+                    <hr class="my-4" />
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-primary px-4">Guardar Precio</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-3">Últimos cambios registrados</h6>
+
+                @if (Model.Historial.Count == 0)
+                {
+                    <div class="text-muted small py-2">
+                        Este producto aún no registra cambios de precio ni costo.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Fecha</th>
+                                    <th class="text-end">Precio Venta</th>
+                                    <th class="text-end">Costo</th>
+                                    <th>Usuario</th>
+                                    <th class="pe-3">Motivo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var h in Model.Historial)
+                                {
+                                    <tr>
+                                        <td class="ps-3 text-nowrap mv-tabular">@h.FechaHoraPeru.ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td class="text-end text-nowrap mv-tabular">
+                                            S/ @h.PrecioAnterior.ToString("N2") → <strong>S/ @h.PrecioNuevo.ToString("N2")</strong>
+                                        </td>
+                                        <td class="text-end text-nowrap text-muted mv-tabular">
+                                            @if (h.CostoAnterior.HasValue || h.CostoNuevo.HasValue)
+                                            {
+                                                <span>@(h.CostoAnterior.HasValue ? $"S/ {h.CostoAnterior.Value:N2}" : "—") → @(h.CostoNuevo.HasValue ? $"S/ {h.CostoNuevo.Value:N2}" : "—")</span>
+                                            }
+                                            else
+                                            {
+                                                <span>—</span>
+                                            }
+                                        </td>
+                                        <td>@h.UsuarioNombre</td>
+                                        <td class="pe-3 text-muted">@(string.IsNullOrWhiteSpace(h.Motivo) ? "Sin motivo" : h.Motivo)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/producto/formulario.js" asp-append-version="true"></script>
+}

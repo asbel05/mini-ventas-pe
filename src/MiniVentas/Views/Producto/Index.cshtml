@@ -179,8 +179,12 @@
                                         data-url="@Url.Action("HistorialPreciosJson", "Producto", new { id = item.ProductoId })">
                                     <i class="bi bi-clock-history"></i>
                                 </button>
+                                <a asp-action="EditarPrecio" asp-route-id="@item.ProductoId"
+                                   class="btn btn-sm btn-secondary" title="Actualizar precio">
+                                    <i class="bi bi-tag"></i>
+                                </a>
                                 <a asp-action="Editar" asp-route-id="@item.ProductoId"
-                                   class="btn btn-sm btn-primary" title="Editar">
+                                   class="btn btn-sm btn-primary" title="Editar ficha">
                                     <i class="bi bi-pencil"></i>
                                 </a>
 

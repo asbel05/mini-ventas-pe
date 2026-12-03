@@ -1,3 +1,5 @@
+@using System.Globalization
+@using MiniVentas.Models.Enums
 @model MiniVentas.ViewModels.Productos.ProductoFormViewModel
 @{
     string titulo = Model.EsEdicion ? "Editar Producto" : "Nuevo Producto";
@@ -6,7 +8,7 @@
 }
 
 <div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-6">
+    <div class="col-12 col-lg-9 col-xl-8">
         <div class="card">
             <div class="card-body p-4">
                 <div class="mv-breadcrumb">
@@ -16,13 +18,23 @@
 
                 <form asp-action="@accion" asp-route-id="@(Model.EsEdicion ? Model.ProductoId : null)" method="post">
                     <input type="hidden" asp-for="ProductoId" />
+                    <input type="hidden" asp-for="TipoAfectacionIgv" value="10" />
 
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="Sku" class="form-label"></label>
-                        <input asp-for="Sku" class="form-control text-uppercase" maxlength="32" autofocus />
-                        <span asp-validation-for="Sku" class="text-danger small"></span>
+                    <div class="small fw-semibold text-muted text-uppercase mb-3">Información comercial</div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label asp-for="Sku" class="form-label"></label>
+                            <input asp-for="Sku" class="form-control text-uppercase" maxlength="32" autofocus />
+                            <span asp-validation-for="Sku" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-7">
+                            <label asp-for="CodigoBarras" class="form-label"></label>
+                            <input asp-for="CodigoBarras" class="form-control text-uppercase" maxlength="32" />
+                            <span asp-validation-for="CodigoBarras" class="text-danger small"></span>
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -31,21 +43,132 @@
                         <span asp-validation-for="Nombre" class="text-danger small"></span>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="PrecioVenta" class="form-label"></label>
-                        <div class="input-group">
-                            <span class="input-group-text">S/</span>
-                            <input asp-for="PrecioVenta" type="number" step="0.01" min="0.10"
-                                   value="@(Model.PrecioVenta?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
-                                   class="form-control" />
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="CategoriaId" class="form-label"></label>
+                            <select asp-for="CategoriaId" class="form-select">
+                                <option value="">Sin categoría</option>
+                                @foreach (var cat in Model.Categorias)
+                                {
+                                    <option value="@cat.CategoriaId">@cat.Nombre@(!cat.Activo ? " (Inactiva)" : "")</option>
+                                }
+                            </select>
+                            <span asp-validation-for="CategoriaId" class="text-danger small"></span>
                         </div>
-                        <span asp-validation-for="PrecioVenta" class="text-danger small"></span>
+                        <div class="col-md-6">
+                            <label asp-for="Marca" class="form-label"></label>
+                            <input asp-for="Marca" class="form-control text-uppercase" maxlength="60" />
+                            <span asp-validation-for="Marca" class="text-danger small"></span>
+                        </div>
                     </div>
 
-                    <div class="mb-4">
-                        <div class="form-check form-switch">
-                            <input asp-for="Activo" class="form-check-input" role="switch" />
-                            <label asp-for="Activo" class="form-check-label fw-medium"></label>
+                    <div class="mv-inset mb-4">
+                        <div class="small fw-semibold text-muted text-uppercase mb-3">
+                            @(Model.EsEdicion ? "Unidad SUNAT e inventario" : "Precios iniciales, unidad SUNAT e inventario")
+                        </div>
+
+                        @if (!Model.EsEdicion)
+                        {
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label asp-for="PrecioCosto" class="form-label"></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">S/</span>
+                                        <input asp-for="PrecioCosto" type="number" step="0.01" min="0"
+                                               value="@(Model.PrecioCosto?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                               class="form-control" />
+                                    </div>
+                                    <span asp-validation-for="PrecioCosto" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <label asp-for="PrecioVenta" class="form-label"></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">S/</span>
+                                        <input asp-for="PrecioVenta" type="number" step="0.01" min="0.10"
+                                               value="@(Model.PrecioVenta?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                               class="form-control" />
+                                    </div>
+                                    <span asp-validation-for="PrecioVenta" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <label asp-for="UnidadMedida" class="form-label"></label>
+                                    <select asp-for="UnidadMedida" class="form-select">
+                                        @foreach (var unidad in UnidadMedidaSunat.Todas)
+                                        {
+                                            <option value="@unidad.Codigo">@unidad.Nombre</option>
+                                        }
+                                    </select>
+                                    <span asp-validation-for="UnidadMedida" class="text-danger small"></span>
+                                </div>
+                            </div>
+
+                            <div class="row g-2 border-top pt-3 mb-3 small mv-tabular">
+                                <div class="col-6 col-md-3">
+                                    <div class="text-muted">Valor sin IGV</div>
+                                    <div class="fw-semibold" id="calcValorSinIgv">S/ 0.00</div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="text-muted">IGV (18%)</div>
+                                    <div class="fw-semibold" id="calcIgv">S/ 0.00</div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="text-muted">Margen bruto</div>
+                                    <div class="fw-semibold" id="calcMargen">—</div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="text-muted">Utilidad unit.</div>
+                                    <div class="fw-semibold" id="calcUtilidad">—</div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="row g-3 mb-3 align-items-end">
+                                <div class="col-md-6">
+                                    <label asp-for="UnidadMedida" class="form-label"></label>
+                                    <select asp-for="UnidadMedida" class="form-select">
+                                        @foreach (var unidad in UnidadMedidaSunat.Todas)
+                                        {
+                                            <option value="@unidad.Codigo">@unidad.Nombre</option>
+                                        }
+                                    </select>
+                                    <span asp-validation-for="UnidadMedida" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 border rounded bg-white px-3 py-2">
+                                        <div class="small mv-tabular">
+                                            <div class="text-muted">Precio vigente</div>
+                                            <div class="fw-semibold">
+                                                S/ @((Model.PrecioVentaActual ?? 0m).ToString("N2"))
+                                                @if (Model.PrecioCostoActual.HasValue)
+                                                {
+                                                    <span class="text-muted fw-normal"> · Costo S/ @Model.PrecioCostoActual.Value.ToString("N2")</span>
+                                                }
+                                            </div>
+                                        </div>
+                                        <a asp-action="EditarPrecio" asp-route-id="@Model.ProductoId" class="btn btn-sm btn-secondary text-nowrap">
+                                            <i class="bi bi-tag me-1"></i>Cambiar precio
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="d-flex flex-wrap gap-4 pt-1">
+                            <div>
+                                <div class="form-check form-switch mb-0">
+                                    <input asp-for="ControlaStock" class="form-check-input" role="switch" id="chkControlaStock" />
+                                    <label asp-for="ControlaStock" class="form-check-label fw-medium" for="chkControlaStock"></label>
+                                </div>
+                                <div id="avisoServicioStock" class="form-text d-none">
+                                    Los servicios (ZZ) no controlan stock en inventario.
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch mb-0">
+                                <input asp-for="Activo" class="form-check-input" role="switch" />
+                                <label asp-for="Activo" class="form-check-label fw-medium"></label>
+                            </div>
                         </div>
                     </div>
 
@@ -54,7 +177,7 @@
                     <div class="d-flex justify-content-end gap-2">
                         <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
                         <button type="submit" class="btn btn-primary px-4">
-                            @(Model.EsEdicion ? "Actualizar Producto" : "Guardar Producto")
+                            @(Model.EsEdicion ? "Actualizar Ficha" : "Guardar Producto")
                         </button>
                     </div>
                 </form>
@@ -62,3 +185,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/producto/formulario.js" asp-append-version="true"></script>
+}

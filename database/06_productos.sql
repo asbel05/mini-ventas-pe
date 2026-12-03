@@ -143,21 +143,16 @@ CREATE OR ALTER PROCEDURE ventas.sp_ActualizarProducto
     @producto_id INT,
     @sku VARCHAR(32),
     @nombre NVARCHAR(120),
-    @precio_venta DECIMAL(12,2),
     @activo BIT,
     @categoria_id INT = NULL,
     @codigo_barras VARCHAR(32) = NULL,
     @marca NVARCHAR(60) = NULL,
     @unidad_medida VARCHAR(5) = 'NIU',
     @tipo_afectacion_igv CHAR(2) = '10',
-    @precio_costo DECIMAL(12,2) = NULL,
-    @controla_stock BIT = 1,
-    @usuario_id INT = NULL,
-    @motivo_cambio_precio NVARCHAR(160) = NULL
+    @controla_stock BIT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON;
 
     SET @sku = UPPER(TRIM(@sku));
     SET @nombre = TRIM(@nombre);
@@ -165,7 +160,6 @@ BEGIN
     SET @marca = UPPER(NULLIF(TRIM(@marca), N''));
     SET @unidad_medida = UPPER(TRIM(@unidad_medida));
     SET @tipo_afectacion_igv = TRIM(@tipo_afectacion_igv);
-    SET @motivo_cambio_precio = NULLIF(TRIM(@motivo_cambio_precio), N'');
 
     IF @unidad_medida = 'ZZ'
         SET @controla_stock = 0;
@@ -173,6 +167,35 @@ BEGIN
     IF @categoria_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE categoria_id = @categoria_id)
         THROW 50006, 'La categoría seleccionada no existe.', 1;
+
+    UPDATE ventas.PRODUCTO
+    SET sku = @sku,
+        nombre = @nombre,
+        activo = @activo,
+        categoria_id = @categoria_id,
+        codigo_barras = @codigo_barras,
+        marca = @marca,
+        unidad_medida = @unidad_medida,
+        tipo_afectacion_igv = @tipo_afectacion_igv,
+        controla_stock = @controla_stock
+    WHERE producto_id = @producto_id;
+
+    SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT);
+END
+GO
+
+CREATE OR ALTER PROCEDURE ventas.sp_ActualizarPrecioProducto
+    @producto_id INT,
+    @precio_venta DECIMAL(12,2),
+    @precio_costo DECIMAL(12,2) = NULL,
+    @usuario_id INT = NULL,
+    @motivo NVARCHAR(160) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @motivo = NULLIF(TRIM(@motivo), N'');
 
     BEGIN TRAN;
 
@@ -193,17 +216,8 @@ BEGIN
     END
 
     UPDATE ventas.PRODUCTO
-    SET sku = @sku,
-        nombre = @nombre,
-        precio_venta = @precio_venta,
-        activo = @activo,
-        categoria_id = @categoria_id,
-        codigo_barras = @codigo_barras,
-        marca = @marca,
-        unidad_medida = @unidad_medida,
-        tipo_afectacion_igv = @tipo_afectacion_igv,
-        precio_costo = @precio_costo,
-        controla_stock = @controla_stock
+    SET precio_venta = @precio_venta,
+        precio_costo = @precio_costo
     WHERE producto_id = @producto_id;
 
     IF @precio_anterior <> @precio_venta
@@ -225,7 +239,7 @@ BEGIN
             @costo_anterior,
             @precio_costo,
             @usuario_id,
-            @motivo_cambio_precio
+            @motivo
         );
     END
 
