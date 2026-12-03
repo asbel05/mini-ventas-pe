@@ -1,45 +1,49 @@
-/* TOP NAVBAR (HEADER) */
 .top-navbar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     height: var(--navbar-height);
-    background-color: #ffffff;
-    border-bottom: 1px solid var(--border-color);
+    background-color: var(--mv-surface);
+    border-bottom: 1px solid var(--mv-border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 1.25rem;
-    z-index: 1030;
+    padding: 0 1.5rem;
+    z-index: 1020;
 }
 
-/* HAMBURGER BUTTON */
 .hamburger-btn {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: 4px;
-    width: 36px;
-    height: 36px;
-    background: transparent;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    background: var(--mv-surface);
+    border: 1px solid var(--mv-border);
+    border-radius: var(--mv-radius);
     cursor: pointer;
     padding: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.hamburger-btn:hover {
+    background-color: var(--mv-surface-subtle);
+    border-color: var(--mv-border-strong);
 }
 
 .hamburger-line {
-    width: 18px;
-    height: 2px;
-    background-color: var(--text-primary);
+    width: 16px;
+    height: 1.75px;
+    background-color: var(--mv-ink);
     border-radius: 1px;
-    transition: all 0.2s ease;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .hamburger-active .hamburger-line:nth-child(1) {
-    transform: translateY(6px) rotate(45deg);
+    transform: translateY(5.75px) rotate(45deg);
 }
 
 .hamburger-active .hamburger-line:nth-child(2) {
@@ -47,30 +51,54 @@
 }
 
 .hamburger-active .hamburger-line:nth-child(3) {
-    transform: translateY(-6px) rotate(-45deg);
+    transform: translateY(-5.75px) rotate(-45deg);
 }
 
-/* USER PILL & AVATAR */
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+}
+
+.store-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.85rem;
+    background-color: var(--mv-surface);
+    border: 1px solid var(--mv-border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--mv-ink);
+}
+
+.store-pill i {
+    color: var(--mv-ink-muted);
+    font-size: 0.875rem;
+}
+
 .user-dropdown {
     position: relative;
 }
 
 .user-trigger {
-    background: #f8fafc;
-    border: 1px solid var(--border-color);
-    border-radius: 99px;
-    padding: 0.35rem 0.8rem;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0.2rem 0.35rem 0.2rem 0.7rem;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.6rem;
     cursor: pointer;
     user-select: none;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .user-trigger:hover {
-    background-color: #f1f5f9;
-    border-color: #cbd5e1;
+    background-color: var(--mv-surface-subtle);
+    border-color: var(--mv-border);
 }
 
 .user-info {
@@ -80,29 +108,34 @@
 
 .user-name {
     font-weight: 600;
-    font-size: 0.85rem;
-    color: var(--text-primary);
+    font-size: 0.8125rem;
+    color: var(--mv-ink);
 }
 
 .user-role {
-    font-size: 0.7rem;
-    color: var(--text-muted);
+    font-size: 0.6875rem;
+    color: var(--mv-ink-muted);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.04em;
     font-weight: 500;
 }
 
 .user-avatar {
     width: 32px;
     height: 32px;
-    background: linear-gradient(135deg, #0d6efd, #0b5ed7);
+    background-color: var(--mv-accent);
     color: #ffffff;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 700;
-    font-size: 0.85rem;
+    font-weight: 600;
+    font-size: 0.8125rem;
     flex-shrink: 0;
 }
 
+@media (min-width: 768px) {
+    .top-navbar {
+        left: var(--sidebar-width);
+    }
+}

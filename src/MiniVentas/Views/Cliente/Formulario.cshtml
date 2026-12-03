@@ -7,12 +7,13 @@
 
 <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
-        <div class="mb-3">
-            <h4 class="fw-bold mb-0">@titulo</h4>
-        </div>
-
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-body p-4">
+                <div class="mv-breadcrumb">
+                    <a asp-action="Index">Clientes</a> / @titulo
+                </div>
+                <h4 class="fw-bold mb-4">@titulo</h4>
+
                 <form asp-action="@accion" asp-route-id="@(Model.EsEdicion ? Model.ClienteId : null)" method="post">
                     <input type="hidden" asp-for="ClienteId" />
 
@@ -20,7 +21,7 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-5">
-                            <label asp-for="TipoDocumento" class="form-label fw-semibold"></label>
+                            <label asp-for="TipoDocumento" class="form-label"></label>
                             <select asp-for="TipoDocumento" class="form-select" id="selectTipoDocumento">
                                 @foreach (var tipo in TipoDocumentoSunat.DisponiblesParaClientes)
                                 {
@@ -31,7 +32,7 @@
                         </div>
 
                         <div class="col-md-7">
-                            <label asp-for="NumeroDocumento" class="form-label fw-semibold"></label>
+                            <label asp-for="NumeroDocumento" class="form-label"></label>
                             <input asp-for="NumeroDocumento" class="form-control text-uppercase"
                                    id="inputNumeroDocumento" maxlength="12" autofocus />
                             <span asp-validation-for="NumeroDocumento" class="text-danger small"></span>
@@ -39,15 +40,17 @@
                     </div>
 
                     <div class="mb-4">
-                        <label asp-for="Nombre" class="form-label fw-semibold"></label>
+                        <label asp-for="Nombre" class="form-label"></label>
                         <input asp-for="Nombre" class="form-control text-uppercase" maxlength="160" />
                         <span asp-validation-for="Nombre" class="text-danger small"></span>
                     </div>
 
+                    <hr class="my-4" />
+
                     <div class="d-flex justify-content-end gap-2">
                         <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
                         <button type="submit" class="btn btn-primary px-4">
-                            <i class="bi bi-save me-1"></i>@(Model.EsEdicion ? "Actualizar Cliente" : "Guardar Cliente")
+                            @(Model.EsEdicion ? "Actualizar Cliente" : "Guardar Cliente")
                         </button>
                     </div>
                 </form>

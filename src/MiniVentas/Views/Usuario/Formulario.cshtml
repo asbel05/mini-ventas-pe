@@ -7,12 +7,13 @@
 
 <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
-        <div class="mb-3">
-            <h4 class="fw-bold mb-0">@titulo</h4>
-        </div>
-
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-body p-4">
+                <div class="mv-breadcrumb">
+                    <a asp-action="Index">Usuarios & Roles</a> / @titulo
+                </div>
+                <h4 class="fw-bold mb-4">@titulo</h4>
+
                 <form asp-action="@accion" asp-route-id="@(Model.EsEdicion ? Model.UsuarioId : null)" method="post">
                     <input type="hidden" asp-for="UsuarioId" />
 
@@ -20,13 +21,13 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <label asp-for="NombreUsuario" class="form-label fw-semibold"></label>
+                            <label asp-for="NombreUsuario" class="form-label"></label>
                             <input asp-for="NombreUsuario" class="form-control text-lowercase" maxlength="100" autofocus />
                             <span asp-validation-for="NombreUsuario" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="RolId" class="form-label fw-semibold"></label>
+                            <label asp-for="RolId" class="form-label"></label>
                             <select asp-for="RolId" class="form-select">
                                 <option value="2">Vendedor</option>
                                 <option value="1">Administrador</option>
@@ -36,55 +37,56 @@
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="Nombre" class="form-label fw-semibold"></label>
+                        <label asp-for="Nombre" class="form-label"></label>
                         <input asp-for="Nombre" class="form-control" maxlength="120" />
                         <span asp-validation-for="Nombre" class="text-danger small"></span>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label fw-semibold">
+                    <div class="mb-4">
+                        <label asp-for="Password" class="form-label">
                             @(Model.EsEdicion ? "Nueva Contraseña (dejar en blanco para mantener la actual)" : "Contraseña")
                         </label>
                         <input asp-for="Password" class="form-control" maxlength="64" autocomplete="new-password" />
                         <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
 
-                    <hr class="my-4" />
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                        <h6 class="fw-bold mb-0">Perfil de Ventas</h6>
-                        <div class="form-check form-switch mb-0" id="contenedorHabilitarVentas">
-                            <input asp-for="HabilitarVentas" class="form-check-input" role="switch" />
-                            <label asp-for="HabilitarVentas" class="form-check-label small fw-semibold"></label>
+                    <div class="mv-inset mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <h6 class="fw-semibold mb-0">Perfil de Ventas</h6>
+                            <div class="form-check form-switch mb-0" id="contenedorHabilitarVentas">
+                                <input asp-for="HabilitarVentas" class="form-check-input" role="switch" />
+                                <label asp-for="HabilitarVentas" class="form-check-label small fw-medium"></label>
+                            </div>
                         </div>
-                    </div>
-                    <span asp-validation-for="HabilitarVentas" class="text-danger small d-block mb-2"></span>
+                        <span asp-validation-for="HabilitarVentas" class="text-danger small d-block mb-2"></span>
 
-                    <div id="bloquePerfilVentas">
-                        <div class="mb-3">
-                            <label asp-for="TiendaId" class="form-label fw-semibold"></label>
-                            <select asp-for="TiendaId" class="form-select">
-                                <option value="">-- Selecciona una tienda --</option>
-                                @foreach (var tienda in Model.TiendasDisponibles)
-                                {
-                                    <option value="@tienda.TiendaId">
-                                        @tienda.Codigo · @tienda.Nombre@(!tienda.Activo ? " (Inactiva)" : "")
-                                    </option>
-                                }
-                            </select>
-                            <span asp-validation-for="TiendaId" class="text-danger small"></span>
-                        </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-5">
-                                <label asp-for="CodigoVendedor" class="form-label fw-semibold"></label>
-                                <input asp-for="CodigoVendedor" class="form-control text-uppercase" maxlength="24" />
-                                <span asp-validation-for="CodigoVendedor" class="text-danger small"></span>
+                        <div id="bloquePerfilVentas">
+                            <div class="mb-3">
+                                <label asp-for="TiendaId" class="form-label"></label>
+                                <select asp-for="TiendaId" class="form-select">
+                                    <option value="">-- Selecciona una tienda --</option>
+                                    @foreach (var tienda in Model.TiendasDisponibles)
+                                    {
+                                        <option value="@tienda.TiendaId">
+                                            @tienda.Codigo · @tienda.Nombre@(!tienda.Activo ? " (Inactiva)" : "")
+                                        </option>
+                                    }
+                                </select>
+                                <span asp-validation-for="TiendaId" class="text-danger small"></span>
                             </div>
 
-                            <div class="col-md-7">
-                                <label asp-for="ZonaVentas" class="form-label fw-semibold"></label>
-                                <input asp-for="ZonaVentas" class="form-control text-uppercase" maxlength="80" />
-                                <span asp-validation-for="ZonaVentas" class="text-danger small"></span>
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label asp-for="CodigoVendedor" class="form-label"></label>
+                                    <input asp-for="CodigoVendedor" class="form-control text-uppercase" maxlength="24" />
+                                    <span asp-validation-for="CodigoVendedor" class="text-danger small"></span>
+                                </div>
+
+                                <div class="col-md-7">
+                                    <label asp-for="ZonaVentas" class="form-label"></label>
+                                    <input asp-for="ZonaVentas" class="form-control text-uppercase" maxlength="80" />
+                                    <span asp-validation-for="ZonaVentas" class="text-danger small"></span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -92,14 +94,16 @@
                     <div class="mb-4">
                         <div class="form-check form-switch">
                             <input asp-for="Activo" class="form-check-input" role="switch" />
-                            <label asp-for="Activo" class="form-check-label fw-semibold"></label>
+                            <label asp-for="Activo" class="form-check-label fw-medium"></label>
                         </div>
                     </div>
+
+                    <hr class="my-4" />
 
                     <div class="d-flex justify-content-end gap-2">
                         <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
                         <button type="submit" class="btn btn-primary px-4">
-                            <i class="bi bi-save me-1"></i>@(Model.EsEdicion ? "Actualizar Usuario" : "Guardar Usuario")
+                            @(Model.EsEdicion ? "Actualizar Usuario" : "Guardar Usuario")
                         </button>
                     </div>
                 </form>
