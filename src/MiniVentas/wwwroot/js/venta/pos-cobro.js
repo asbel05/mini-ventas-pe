@@ -60,6 +60,7 @@
         exitoVuelto: document.getElementById('exitoVuelto'),
         exitoBloqueEnvio: document.getElementById('exitoBloqueEnvio'),
         exitoEnvioTexto: document.getElementById('exitoEnvioTexto'),
+        btnImprimirPedidoModal: document.getElementById('btnImprimirPedidoModal'),
         btnImprimirComprobanteModal: document.getElementById('btnImprimirComprobanteModal'),
         btnNuevaVentaModal: document.getElementById('btnNuevaVentaModal')
     };
@@ -338,7 +339,8 @@
             el.exitoBloqueEnvio.classList.add('d-none');
         }
 
-        el.btnImprimirComprobanteModal.href = `${contexto.urls.ticket}/${venta.pedidoId}`;
+        el.btnImprimirPedidoModal.setAttribute('data-print-url', `${contexto.urls.pedido}/${venta.pedidoId}`);
+        el.btnImprimirComprobanteModal.setAttribute('data-print-url', `${contexto.urls.comprobante}/${venta.pedidoId}`);
 
         if (modalVenta) {
             modalVenta.show();

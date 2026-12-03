@@ -16,15 +16,56 @@ namespace MiniVentas.Controllers
         private readonly VentaDao _ventaDao;
         private readonly ProductoDao _productoDao;
         private readonly ClienteDao _clienteDao;
+        private readonly TiendaDao _tiendaDao;
 
         public VentaController(
             VentaDao ventaDao,
             ProductoDao productoDao,
-            ClienteDao clienteDao)
+            ClienteDao clienteDao,
+            TiendaDao tiendaDao)
         {
             _ventaDao = ventaDao;
             _productoDao = productoDao;
             _clienteDao = clienteDao;
+            _tiendaDao = tiendaDao;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Index(
+            string? busqueda,
+            int? tiendaId,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta)
+        {
+            bool esAdmin = User.IsInRole("ADMIN");
+            int? tiendaFiltro = esAdmin ? tiendaId : SesionUsuario.ObtenerTiendaId(User);
+
+            var vm = new VentaIndexViewModel
+            {
+                Busqueda = busqueda,
+                TiendaId = esAdmin ? tiendaId : null,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                EsAdmin = esAdmin
+            };
+
+            if (esAdmin)
+            {
+                vm.Tiendas = await _tiendaDao.Listar();
+            }
+
+            if (esAdmin || tiendaFiltro.HasValue)
+            {
+                vm.Ventas = await _ventaDao.ListarVentas(
+                    busqueda,
+                    tiendaFiltro,
+                    null,
+                    null,
+                    fechaDesde,
+                    fechaHasta);
+            }
+
+            return View(vm);
         }
 
         [HttpGet]
@@ -204,7 +245,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Ticket(int id)
+        public async Task<IActionResult> Pedido(int id)
         {
             var venta = await _ventaDao.ObtenerVentaPorId(id);
             if (venta == null)
@@ -213,8 +254,24 @@ namespace MiniVentas.Controllers
             if (!TieneAccesoATienda(venta.TiendaId))
                 return Forbid();
 
-            return View(new TicketViewModel { Venta = venta });
+            return View("Pedido", new TicketViewModel { Venta = venta });
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Comprobante(int id)
+        {
+            var venta = await _ventaDao.ObtenerVentaPorId(id);
+            if (venta == null)
+                return NotFound();
+
+            if (!TieneAccesoATienda(venta.TiendaId))
+                return Forbid();
+
+            return View("Comprobante", new TicketViewModel { Venta = venta });
+        }
+
+        [HttpGet]
+        public Task<IActionResult> Ticket(int id) => Comprobante(id);
 
         private bool TieneAccesoATienda(int tiendaIdVenta)
         {

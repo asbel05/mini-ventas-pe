@@ -56,6 +56,71 @@ namespace MiniVentas.Data
             return await LeerVentaRegistrada(dr);
         }
 
+        public async Task<List<VentaResumenDto>> ListarVentas(
+            string? busqueda = null,
+            int? tiendaId = null,
+            string? tipoComprobante = null,
+            string? estadoComprobante = null,
+            DateOnly? fechaDesde = null,
+            DateOnly? fechaHasta = null)
+        {
+            var lista = new List<VentaResumenDto>();
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ListarVentas", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 160).Value =
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value =
+                tiendaId.HasValue ? tiendaId.Value : DBNull.Value;
+            command.Parameters.Add("@tipo_comprobante", SqlDbType.VarChar, 8).Value =
+                string.IsNullOrWhiteSpace(tipoComprobante) ? DBNull.Value : tipoComprobante;
+            command.Parameters.Add("@comprobante_estado_codigo", SqlDbType.VarChar, 16).Value =
+                string.IsNullOrWhiteSpace(estadoComprobante) ? DBNull.Value : estadoComprobante;
+            command.Parameters.Add("@fecha_desde", SqlDbType.Date).Value =
+                fechaDesde.HasValue ? fechaDesde.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
+            command.Parameters.Add("@fecha_hasta", SqlDbType.Date).Value =
+                fechaHasta.HasValue ? fechaHasta.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                lista.Add(new VentaResumenDto
+                {
+                    PedidoId = (int)dr["pedido_id"],
+                    RegistradoEnUtc = (DateTime)dr["registrado_en"],
+                    Moneda = (string)dr["moneda"],
+                    Subtotal = (decimal)dr["subtotal"],
+                    Igv = (decimal)dr["igv"],
+                    Total = (decimal)dr["total"],
+                    PedidoEstadoCodigo = (string)dr["pedido_estado_codigo"],
+                    PedidoEstadoNombre = (string)dr["pedido_estado_nombre"],
+                    ComprobanteId = (int)dr["comprobante_id"],
+                    TipoComprobante = (string)dr["tipo_comprobante"],
+                    Serie = (string)dr["serie"],
+                    Correlativo = (int)dr["correlativo"],
+                    ComprobanteEstadoCodigo = (string)dr["comprobante_estado_codigo"],
+                    ComprobanteEstadoNombre = (string)dr["comprobante_estado_nombre"],
+                    ReceptorTipoDoc = (string)dr["receptor_tipo_doc"],
+                    ReceptorNumeroDoc = (string)dr["receptor_numero_doc"],
+                    ReceptorNombre = (string)dr["receptor_nombre"],
+                    TiendaId = (int)dr["tienda_id"],
+                    TiendaCodigo = (string)dr["tienda_codigo"],
+                    TiendaNombre = (string)dr["tienda_nombre"],
+                    CodigoVendedor = (string)dr["codigo_vendedor"],
+                    VendedorNombre = (string)dr["vendedor_nombre"],
+                    MediosPagoResumen = (string)dr["medios_pago_resumen"],
+                    TieneEnvio = (bool)dr["tiene_envio"],
+                    EnvioModalidad = dr["envio_modalidad"] is DBNull ? null : (string)dr["envio_modalidad"],
+                    EnvioEstadoCodigo = dr["envio_estado_codigo"] is DBNull ? null : (string)dr["envio_estado_codigo"]
+                });
+            }
+
+            return lista;
+        }
+
         public async Task<(ResultadoOperacionVenta Resultado, VentaRegistradaDto? Venta)> RegistrarVenta(RegistroVentaDto registro)
         {
             using var connection = _conexion.ObtenerConexion();

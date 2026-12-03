@@ -1,0 +1,265 @@
+@model MiniVentas.ViewModels.Ventas.VentaIndexViewModel
+@{
+    ViewData["Title"] = "Historial de Ventas";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Historial de Ventas</h3>
+    </div>
+    <a asp-action="Pos" class="btn btn-primary d-flex align-items-center gap-2">
+        <i class="bi bi-cart-plus"></i>
+        <span>Nueva Venta (POS)</span>
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <div class="col-12 col-md-6 @(Model.EsAdmin ? "col-lg-4" : "col-lg-6")">
+                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar pedido, cliente o vendedor</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input asp-for="Busqueda" class="form-control" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="FechaDesde" class="form-label small fw-semibold text-muted">Desde</label>
+                <input asp-for="FechaDesde" type="date" class="form-control" />
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="FechaHasta" class="form-label small fw-semibold text-muted">Hasta</label>
+                <input asp-for="FechaHasta" type="date" class="form-control" />
+            </div>
+
+            @if (Model.EsAdmin)
+            {
+                <div class="col-12 col-md-6 col-lg-2">
+                    <label asp-for="TiendaId" class="form-label small fw-semibold text-muted">Tienda</label>
+                    <select asp-for="TiendaId" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach (var tienda in Model.Tiendas)
+                        {
+                            <option value="@tienda.TiendaId">@tienda.Codigo · @tienda.Nombre</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="col-12 col-md-6 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
+                @if (Model.TieneFiltrosActivos)
+                {
+                    <a asp-action="Index" class="btn btn-secondary" title="Limpiar filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Ventas.Count > 0)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
+        <span>Mostrando <strong class="text-dark">@Model.Ventas.Count</strong> venta(s)</span>
+        <span>Total confirmado: <strong class="text-dark">S/ @Model.TotalAcumulado.ToString("N2")</strong></span>
+    </div>
+}
+
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th class="ps-4">Pedido</th>
+                <th>Fecha</th>
+                <th>Cliente</th>
+                <th>@(Model.EsAdmin ? "Tienda / Vendedor" : "Vendedor")</th>
+                <th>Pago</th>
+                <th class="text-end">Total</th>
+                <th class="text-center">Estado</th>
+                <th class="text-end pe-4">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Ventas.Count == 0)
+            {
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-receipt fs-2 d-block mb-2"></i>
+                        No se encontraron ventas con los criterios seleccionados.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Ventas)
+                {
+                    <tr>
+                        <td class="ps-4 text-nowrap fw-semibold">
+                            PED-@item.PedidoId.ToString("D6")
+                        </td>
+                        <td class="text-nowrap">
+                            <div>@item.FechaHoraPeru.ToString("dd/MM/yyyy")</div>
+                            <small class="text-muted">@item.FechaHoraPeru.ToString("HH:mm")</small>
+                        </td>
+                        <td>
+                            <div class="fw-medium">@item.ReceptorNombre</div>
+                            <small class="text-muted">
+                                @(item.ReceptorTipoDoc == "0" ? "Sin documento" : $"{item.ReceptorDocumentoEtiqueta} · {item.ReceptorNumeroDoc}")
+                            </small>
+                        </td>
+                        <td>
+                            @if (Model.EsAdmin)
+                            {
+                                <div class="fw-medium">@item.TiendaCodigo · @item.TiendaNombre</div>
+                                <small class="text-muted">@item.VendedorNombre</small>
+                            }
+                            else
+                            {
+                                <div>@item.VendedorNombre</div>
+                                <small class="text-muted">@item.CodigoVendedor</small>
+                            }
+                        </td>
+                        <td>
+                            <div class="small">@item.MediosPagoResumen</div>
+                            @if (item.TieneEnvio)
+                            {
+                                <span class="badge bg-info mt-1">
+                                    <i class="bi bi-truck me-1"></i>@(item.EnvioModalidad == "PUBLICO" ? "Envío público" : "Envío privado")
+                                </span>
+                            }
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap">S/ @item.Total.ToString("N2")</td>
+                        <td class="text-center text-nowrap">
+                            @if (item.PedidoEstadoCodigo == "CONFIRMADO")
+                            {
+                                <span class="badge bg-success badge-estado">@item.PedidoEstadoNombre</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger badge-estado">@item.PedidoEstadoNombre</span>
+                            }
+                        </td>
+                        <td class="text-end pe-4 text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button"
+                                        class="btn btn-sm btn-secondary btn-ver-detalle"
+                                        title="Ver detalle"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalDetalleVenta"
+                                        data-url="@Url.Action("DetalleJson", "Venta", new { id = item.PedidoId })"
+                                        data-pedido-url="@Url.Action("Pedido", "Venta", new { id = item.PedidoId })">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-primary btn-imprimir-doc"
+                                        title="Imprimir pedido"
+                                        data-print-url="@Url.Action("Pedido", "Venta", new { id = item.PedidoId })">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="modal fade" id="modalDetalleVenta" tabindex="-1" aria-labelledby="modalDetalleVentaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="modalDetalleVentaLabel">Detalle de Venta</h5>
+                    <small class="text-muted" id="detalleSubtitulo"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="detalleCargando" class="text-center py-4 text-muted">
+                    Cargando información de la venta...
+                </div>
+
+                <div id="detalleError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                <div id="detalleContenido" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="mv-inset h-100">
+                                <div class="small text-muted mb-1">Cliente</div>
+                                <div class="fw-semibold" id="detalleClienteNombre"></div>
+                                <div class="small text-muted mv-tabular" id="detalleClienteDoc"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mv-inset h-100">
+                                <div class="small text-muted mb-1">Tienda y Vendedor</div>
+                                <div class="fw-semibold" id="detalleTienda"></div>
+                                <div class="small text-muted" id="detalleVendedor"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">SKU</th>
+                                    <th>Producto</th>
+                                    <th class="text-center">Cant.</th>
+                                    <th class="text-end">P. Unit.</th>
+                                    <th class="text-end pe-3">Importe</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detalleProductosBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <div class="mv-inset h-100">
+                                <div class="small fw-semibold mb-2">Pagos aplicados</div>
+                                <div id="detallePagosLista" class="d-grid gap-1 small"></div>
+                                <div id="detalleEnvioBloque" class="border-top pt-2 mt-2 small d-none">
+                                    <div class="fw-semibold mb-1"><i class="bi bi-truck me-1"></i>Envío</div>
+                                    <div class="text-muted" id="detalleEnvioResumen"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="mv-inset h-100">
+                                <div class="d-flex justify-content-between small text-muted mb-1 mv-tabular">
+                                    <span>Subtotal</span>
+                                    <span id="detalleSubtotal">S/ 0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-muted mb-2 mv-tabular">
+                                    <span>IGV (18%)</span>
+                                    <span id="detalleIgv">S/ 0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between fw-bold border-top pt-2 mv-tabular">
+                                    <span>Total</span>
+                                    <span id="detalleTotal">S/ 0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary btn-imprimir-doc" id="btnImprimirPedidoDetalle" data-print-url="">
+                    <i class="bi bi-printer me-1"></i>Imprimir Pedido
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/venta/imprimir-documento.js" asp-append-version="true"></script>
+    <script src="~/js/venta/index.js" asp-append-version="true"></script>
+}

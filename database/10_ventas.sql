@@ -450,3 +450,84 @@ BEGIN
         @es_duplicado = 0;
 END
 GO
+
+CREATE OR ALTER PROCEDURE ventas.sp_ListarVentas
+    @busqueda NVARCHAR(160) = NULL,
+    @tienda_id INT = NULL,
+    @tipo_comprobante VARCHAR(8) = NULL,
+    @comprobante_estado_codigo VARCHAR(16) = NULL,
+    @fecha_desde DATE = NULL,
+    @fecha_hasta DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @busqueda = NULLIF(TRIM(@busqueda), N'');
+    SET @tipo_comprobante = UPPER(NULLIF(TRIM(@tipo_comprobante), ''));
+    SET @comprobante_estado_codigo = UPPER(NULLIF(TRIM(@comprobante_estado_codigo), ''));
+
+    DECLARE @patron_texto NVARCHAR(162) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
+    DECLARE @patron_codigo VARCHAR(162) = CASE WHEN @busqueda IS NOT NULL THEN '%' + CAST(@busqueda AS VARCHAR(160)) + '%' END;
+    DECLARE @desde_utc DATETIME2 = CASE WHEN @fecha_desde IS NOT NULL THEN DATEADD(HOUR, 5, CAST(@fecha_desde AS DATETIME2)) END;
+    DECLARE @hasta_utc DATETIME2 = CASE WHEN @fecha_hasta IS NOT NULL THEN DATEADD(HOUR, 5, DATEADD(DAY, 1, CAST(@fecha_hasta AS DATETIME2))) END;
+
+    SELECT TOP 200
+        p.pedido_id,
+        p.registrado_en,
+        p.moneda,
+        p.subtotal,
+        p.igv,
+        p.total,
+        pe.codigo AS pedido_estado_codigo,
+        pe.nombre AS pedido_estado_nombre,
+        c.comprobante_id,
+        sc.tipo AS tipo_comprobante,
+        sc.serie,
+        c.correlativo,
+        ce.codigo AS comprobante_estado_codigo,
+        ce.nombre AS comprobante_estado_nombre,
+        c.receptor_tipo_doc,
+        c.receptor_numero_doc,
+        c.receptor_nombre,
+        t.tienda_id,
+        t.codigo AS tienda_codigo,
+        t.nombre AS tienda_nombre,
+        v.codigo_vendedor,
+        u.nombre AS vendedor_nombre,
+        ISNULL(pg.medios_pago_resumen, N'') AS medios_pago_resumen,
+        CAST(CASE WHEN e.envio_id IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS tiene_envio,
+        e.modalidad AS envio_modalidad,
+        ee.codigo AS envio_estado_codigo
+    FROM ventas.PEDIDO p
+    INNER JOIN ventas.PEDIDO_ESTADO pe ON p.pedido_estado_id = pe.pedido_estado_id
+    INNER JOIN ventas.TIENDA t ON p.tienda_id = t.tienda_id
+    INNER JOIN ventas.VENDEDOR v ON p.vendedor_id = v.vendedor_id
+    INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
+    INNER JOIN facturacion.COMPROBANTE c ON c.pedido_id = p.pedido_id
+    INNER JOIN facturacion.SERIE_COMPROBANTE sc ON c.serie_comprobante_id = sc.serie_comprobante_id
+    INNER JOIN facturacion.COMPROBANTE_ESTADO ce ON c.comprobante_estado_id = ce.comprobante_estado_id
+    LEFT JOIN despacho.ENVIO e ON e.pedido_id = p.pedido_id
+    LEFT JOIN despacho.ENVIO_ESTADO ee ON e.envio_estado_id = ee.envio_estado_id
+    OUTER APPLY (
+        SELECT STRING_AGG(mp.nombre, N' + ') WITHIN GROUP (ORDER BY pgi.pago_id ASC) AS medios_pago_resumen
+        FROM ventas.PAGO pgi
+        INNER JOIN ventas.MEDIO_PAGO mp ON pgi.medio_pago_id = mp.medio_pago_id
+        WHERE pgi.pedido_id = p.pedido_id
+    ) pg
+    WHERE (@tienda_id IS NULL OR p.tienda_id = @tienda_id)
+      AND (@tipo_comprobante IS NULL OR sc.tipo = @tipo_comprobante)
+      AND (@comprobante_estado_codigo IS NULL OR ce.codigo = @comprobante_estado_codigo)
+      AND (@desde_utc IS NULL OR p.registrado_en >= @desde_utc)
+      AND (@hasta_utc IS NULL OR p.registrado_en < @hasta_utc)
+      AND (
+          @busqueda IS NULL
+          OR ('PED-' + RIGHT('000000' + CAST(p.pedido_id AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR (sc.serie + '-' + RIGHT('000000' + CAST(c.correlativo AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR c.receptor_numero_doc LIKE @patron_codigo
+          OR c.receptor_nombre LIKE @patron_texto
+          OR u.nombre LIKE @patron_texto
+          OR v.codigo_vendedor LIKE @patron_codigo
+      )
+    ORDER BY p.pedido_id DESC;
+END
+GO

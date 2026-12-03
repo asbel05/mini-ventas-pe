@@ -26,7 +26,8 @@
             buscarClientes = Url.Action("BuscarClientes", "Venta"),
             crearClienteRapido = Url.Action("CrearClienteRapido", "Venta"),
             registrarVenta = Url.Action("Registrar", "Venta"),
-            ticket = Url.Action("Ticket", "Venta")
+            pedido = Url.Action("Pedido", "Venta"),
+            comprobante = Url.Action("Comprobante", "Venta")
         }
     }, jsonOpciones);
 }
@@ -343,9 +344,12 @@ else
                     </div>
                 </div>
                 <div class="modal-footer border-top">
-                    <a href="#" target="_blank" rel="noopener" class="btn btn-secondary" id="btnImprimirComprobanteModal">
-                        <i class="bi bi-printer me-1"></i>Imprimir Ticket
-                    </a>
+                    <button type="button" class="btn btn-secondary btn-imprimir-doc" id="btnImprimirPedidoModal" data-print-url="">
+                        <i class="bi bi-file-earmark-text me-1"></i>Imprimir Pedido
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-imprimir-doc" id="btnImprimirComprobanteModal" data-print-url="">
+                        <i class="bi bi-receipt me-1"></i>Imprimir Comprobante
+                    </button>
                     <button type="button" class="btn btn-primary px-4" id="btnNuevaVentaModal">
                         Nueva Venta
                     </button>
@@ -434,6 +438,7 @@ else
 @section Scripts {
     @if (Model.PuedeVender)
     {
+        <script src="~/js/venta/imprimir-documento.js" asp-append-version="true"></script>
         <script src="~/js/venta/pos-estado.js" asp-append-version="true"></script>
         <script src="~/js/venta/pos-catalogo.js" asp-append-version="true"></script>
         <script src="~/js/venta/pos-cliente.js" asp-append-version="true"></script>
