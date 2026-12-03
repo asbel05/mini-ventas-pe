@@ -182,7 +182,11 @@ IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO WHERE sku = 'SRV-BOR-EMP')
 
 IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO WHERE sku = 'ACC-CAT-MOD')
     INSERT INTO ventas.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
-    VALUES ('ACC-CAT-MOD', N'Libro Lookbook Moda Urbana Temporada', 25.00, 1, @catAccesorios, '7751000090014', N'EDICIONES LIMA', 'NIU', '20', 14.00, 1);
+    VALUES ('ACC-CAT-MOD', N'Libro Lookbook Moda Urbana Temporada', 25.00, 1, @catAccesorios, '7751000090014', N'EDICIONES LIMA', 'NIU', '10', 14.00, 1);
+ELSE
+    UPDATE ventas.PRODUCTO
+    SET tipo_afectacion_igv = '10'
+    WHERE sku = 'ACC-CAT-MOD' AND tipo_afectacion_igv <> '10';
 GO
 
 IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO_PRECIO_HISTORIAL)
