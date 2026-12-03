@@ -25,7 +25,8 @@
             buscarProductos = Url.Action("BuscarProductos", "Venta"),
             buscarClientes = Url.Action("BuscarClientes", "Venta"),
             crearClienteRapido = Url.Action("CrearClienteRapido", "Venta"),
-            registrarVenta = Url.Action("Registrar", "Venta")
+            registrarVenta = Url.Action("Registrar", "Venta"),
+            ticket = Url.Action("Ticket", "Venta")
         }
     }, jsonOpciones);
 }
@@ -199,7 +200,7 @@ else
                         <div id="posAlertaFiscal" class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-none" role="alert"></div>
                     </div>
 
-                    <div class="pt-3 border-top">
+                    <div class="mb-3 pt-3 border-top">
                         <div class="pos-seccion-titulo">Resumen</div>
                         <div class="pos-resumen-box">
                             <div class="pos-totales-row">
@@ -216,9 +217,141 @@ else
                             </div>
                         </div>
                     </div>
+
+                    <div class="mb-3 pt-3 border-top">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="pos-seccion-titulo mb-0">Pagos</div>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-secondary" id="btnPagoExacto">
+                                    Exacto
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" id="btnAgregarPago">
+                                    <i class="bi bi-plus-lg"></i> Agregar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="posPagosLista" class="d-grid gap-2 mb-2"></div>
+
+                        <div class="pos-balance-box">
+                            <span class="text-muted">Recibido: <strong class="text-dark" id="posTotalRecibido">S/ 0.00</strong></span>
+                            <span class="badge bg-secondary" id="posBalanceBadge">Sin monto</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 pt-3 border-top">
+                        <div class="form-check form-switch mb-0">
+                            <input type="checkbox" class="form-check-input" id="chkConEnvio" role="switch" />
+                            <label class="form-check-label small fw-semibold" for="chkConEnvio">
+                                Incluir envío / despacho
+                            </label>
+                        </div>
+
+                        <div id="bloqueEnvioPos" class="mv-inset mt-2 d-none">
+                            <div class="mb-2">
+                                <label for="envioPuntoLlegada" class="form-label">Dirección de entrega</label>
+                                <input type="text" id="envioPuntoLlegada" class="form-control form-control-sm" maxlength="220" />
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label for="envioModalidad" class="form-label">Modalidad</label>
+                                    <select id="envioModalidad" class="form-select form-select-sm">
+                                        <option value="PRIVADO">Privado</option>
+                                        <option value="PUBLICO">Público</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label for="envioFechaProgramada" class="form-label">Fecha (opcional)</label>
+                                    <input type="date" id="envioFechaProgramada" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+                            <div id="bloqueTransportistaPos" class="d-none">
+                                <label for="envioTransportistaId" class="form-label">Transportista</label>
+                                <select id="envioTransportistaId" class="form-select form-select-sm">
+                                    <option value="">-- Selecciona --</option>
+                                    @foreach (var tr in Model.Transportistas)
+                                    {
+                                        <option value="@tr.TransportistaId">@tr.Ruc · @tr.RazonSocial</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="posErrorVenta" class="alert alert-danger py-2 px-3 small mb-2 d-none" role="alert"></div>
+
+                    <button type="button" class="btn btn-primary w-100 py-2 fw-semibold" id="btnRegistrarVenta" disabled>
+                        <i class="bi bi-check2-circle me-1"></i>
+                        <span id="btnRegistrarVentaTexto">Registrar Venta · S/ 0.00</span>
+                    </button>
                 </div>
             </div>
         </aside>
+    </div>
+
+    <div class="modal fade" id="modalVentaRegistrada" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="modalVentaRegistradaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                        <h5 class="modal-title fw-bold mb-0" id="modalVentaRegistradaLabel">Venta Registrada</h5>
+                    </div>
+                </div>
+                <div class="modal-body p-4">
+                    <div id="exitoAvisoDuplicado" class="alert alert-warning py-2 small mb-3 d-none" role="alert">
+                        Esta operación ya había sido registrada previamente. Se muestra el comprobante existente.
+                    </div>
+
+                    <div class="text-center mb-3">
+                        <div class="small text-muted" id="exitoTipoComprobante">BOLETA</div>
+                        <div class="fs-3 fw-bold mv-tabular" id="exitoNumeroComprobante">-</div>
+                        <span class="badge bg-warning mt-1" id="exitoEstadoComprobante">Pendiente de envío SUNAT</span>
+                    </div>
+
+                    <div class="mv-inset mb-3">
+                        <div class="pos-totales-row">
+                            <span class="text-muted">Cliente</span>
+                            <span class="fw-semibold text-end" id="exitoCliente">-</span>
+                        </div>
+                        <div class="pos-totales-row">
+                            <span class="text-muted">Subtotal</span>
+                            <span id="exitoSubtotal">S/ 0.00</span>
+                        </div>
+                        <div class="pos-totales-row">
+                            <span class="text-muted">IGV (18%)</span>
+                            <span id="exitoIgv">S/ 0.00</span>
+                        </div>
+                        <div class="pos-totales-row pos-totales-final">
+                            <span>Total</span>
+                            <span id="exitoTotal">S/ 0.00</span>
+                        </div>
+                        <div class="pos-totales-row pt-2">
+                            <span class="text-muted">Recibido</span>
+                            <span class="fw-semibold" id="exitoRecibido">S/ 0.00</span>
+                        </div>
+                    </div>
+
+                    <div id="exitoBloqueVuelto" class="pos-exito-vuelto mb-3 d-none">
+                        <span>Vuelto a entregar</span>
+                        <span class="fs-5" id="exitoVuelto">S/ 0.00</span>
+                    </div>
+
+                    <div id="exitoBloqueEnvio" class="small text-muted border-top pt-2 d-none">
+                        <i class="bi bi-truck me-1"></i>
+                        <span id="exitoEnvioTexto"></span>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <a href="#" target="_blank" rel="noopener" class="btn btn-secondary" id="btnImprimirComprobanteModal">
+                        <i class="bi bi-printer me-1"></i>Imprimir Ticket
+                    </a>
+                    <button type="button" class="btn btn-primary px-4" id="btnNuevaVentaModal">
+                        Nueva Venta
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="modal fade" id="modalClientePos" tabindex="-1" aria-labelledby="modalClientePosLabel" aria-hidden="true">
@@ -301,6 +434,9 @@ else
 @section Scripts {
     @if (Model.PuedeVender)
     {
-        <script src="~/js/venta/pos.js" asp-append-version="true"></script>
+        <script src="~/js/venta/pos-estado.js" asp-append-version="true"></script>
+        <script src="~/js/venta/pos-catalogo.js" asp-append-version="true"></script>
+        <script src="~/js/venta/pos-cliente.js" asp-append-version="true"></script>
+        <script src="~/js/venta/pos-cobro.js" asp-append-version="true"></script>
     }
 }

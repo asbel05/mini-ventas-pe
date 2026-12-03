@@ -197,14 +197,32 @@ namespace MiniVentas.Controllers
             if (venta == null)
                 return NotFound(new RespuestaErrorDto("No se encontró la venta solicitada."));
 
-            if (!User.IsInRole("ADMIN"))
-            {
-                var tiendaId = SesionUsuario.ObtenerTiendaId(User);
-                if (!tiendaId.HasValue || tiendaId.Value != venta.TiendaId)
-                    return Forbid();
-            }
+            if (!TieneAccesoATienda(venta.TiendaId))
+                return Forbid();
 
             return Ok(venta);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Ticket(int id)
+        {
+            var venta = await _ventaDao.ObtenerVentaPorId(id);
+            if (venta == null)
+                return NotFound();
+
+            if (!TieneAccesoATienda(venta.TiendaId))
+                return Forbid();
+
+            return View(new TicketViewModel { Venta = venta });
+        }
+
+        private bool TieneAccesoATienda(int tiendaIdVenta)
+        {
+            if (User.IsInRole("ADMIN"))
+                return true;
+
+            var tiendaId = SesionUsuario.ObtenerTiendaId(User);
+            return tiendaId.HasValue && tiendaId.Value == tiendaIdVenta;
         }
 
         private static RegistroVentaDto MapearRegistroVenta(

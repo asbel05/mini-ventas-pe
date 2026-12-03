@@ -245,6 +245,39 @@
     background-color: var(--mv-surface-hover);
 }
 
+.pos-pago-item {
+    background-color: var(--mv-bg);
+    border: 1px solid var(--mv-border);
+    border-radius: var(--mv-radius);
+    padding: 0.65rem 0.75rem;
+}
+
+.pos-balance-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--mv-radius);
+    background-color: var(--mv-surface);
+    border: 1px solid var(--mv-border);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-exito-vuelto {
+    background-color: var(--mv-success-bg);
+    border: 1px solid var(--mv-success-border);
+    color: var(--mv-success-ink);
+    border-radius: var(--mv-radius);
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 991.98px) {
     .pos-grid {
         grid-template-columns: 1fr;
