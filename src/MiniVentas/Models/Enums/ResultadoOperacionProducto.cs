@@ -4,7 +4,8 @@ namespace MiniVentas.Models.Enums
     {
         Exito,
         SkuDuplicado,
+        CodigoBarrasDuplicado,
+        CategoriaInvalida,
         NoEncontrado
     }
 }
-

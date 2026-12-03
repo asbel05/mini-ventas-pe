@@ -10,6 +10,7 @@ namespace MiniVentas.Data
         public const int TiendaSerieFacturaInvalida = 50003;
         public const int UsuarioTiendaInvalida = 50004;
         public const int UsuarioVendedorConVentas = 50005;
+        public const int ProductoCategoriaInvalida = 50006;
 
         public const int VentaOperacionInvalida = 50010;
         public const int VentaTiendaInvalida = 50011;

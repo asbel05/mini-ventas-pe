@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using MiniVentas.Dtos.Productos;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using System.Data;
@@ -14,7 +15,11 @@ namespace MiniVentas.Data
             _conexion = conexion;
         }
 
-        public async Task<List<Producto>> Listar(string? busqueda = null, bool? soloActivos = null)
+        public async Task<List<Producto>> Listar(
+            string? busqueda = null,
+            bool? soloActivos = null,
+            int? categoriaId = null,
+            string? tipoAfectacionIgv = null)
         {
             var lista = new List<Producto>();
             using var connection = _conexion.ObtenerConexion();
@@ -25,6 +30,10 @@ namespace MiniVentas.Data
                 string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
             command.Parameters.Add("@solo_activos", SqlDbType.Bit).Value =
                 soloActivos.HasValue ? soloActivos.Value : DBNull.Value;
+            command.Parameters.Add("@categoria_id", SqlDbType.Int).Value =
+                categoriaId.HasValue ? categoriaId.Value : DBNull.Value;
+            command.Parameters.Add("@tipo_afectacion_igv", SqlDbType.Char, 2).Value =
+                string.IsNullOrWhiteSpace(tipoAfectacionIgv) ? DBNull.Value : tipoAfectacionIgv.Trim();
 
             await connection.OpenAsync();
             using var dr = await command.ExecuteReaderAsync();
@@ -60,15 +69,7 @@ namespace MiniVentas.Data
             using var command = new SqlCommand("ventas.sp_CrearProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
-            command.Parameters.Add("@sku", SqlDbType.VarChar, 32).Value = producto.Sku;
-            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = producto.Nombre;
-
-            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
-            paramPrecio.Precision = 12;
-            paramPrecio.Scale = 2;
-            paramPrecio.Value = producto.PrecioVenta;
-
-            command.Parameters.Add("@activo", SqlDbType.Bit).Value = producto.Activo;
+            AgregarParametrosProducto(command, producto);
 
             await connection.OpenAsync();
 
@@ -77,28 +78,31 @@ namespace MiniVentas.Data
                 producto.ProductoId = Convert.ToInt32(await command.ExecuteScalarAsync());
                 return ResultadoOperacionProducto.Exito;
             }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ProductoCategoriaInvalida)
+            {
+                return ResultadoOperacionProducto.CategoriaInvalida;
+            }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
             {
-                return ResultadoOperacionProducto.SkuDuplicado;
+                return ClasificarDuplicadoProducto(ex);
             }
         }
 
-        public async Task<ResultadoOperacionProducto> Actualizar(Producto producto)
+        public async Task<ResultadoOperacionProducto> Actualizar(
+            Producto producto,
+            int? usuarioId = null,
+            string? motivoCambioPrecio = null)
         {
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("ventas.sp_ActualizarProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = producto.ProductoId;
-            command.Parameters.Add("@sku", SqlDbType.VarChar, 32).Value = producto.Sku;
-            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = producto.Nombre;
-
-            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
-            paramPrecio.Precision = 12;
-            paramPrecio.Scale = 2;
-            paramPrecio.Value = producto.PrecioVenta;
-
-            command.Parameters.Add("@activo", SqlDbType.Bit).Value = producto.Activo;
+            AgregarParametrosProducto(command, producto);
+            command.Parameters.Add("@usuario_id", SqlDbType.Int).Value =
+                usuarioId.HasValue ? usuarioId.Value : DBNull.Value;
+            command.Parameters.Add("@motivo_cambio_precio", SqlDbType.NVarChar, 160).Value =
+                string.IsNullOrWhiteSpace(motivoCambioPrecio) ? DBNull.Value : motivoCambioPrecio.Trim();
 
             await connection.OpenAsync();
 
@@ -108,9 +112,13 @@ namespace MiniVentas.Data
                 bool actualizado = resultado is true;
                 return actualizado ? ResultadoOperacionProducto.Exito : ResultadoOperacionProducto.NoEncontrado;
             }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ProductoCategoriaInvalida)
+            {
+                return ResultadoOperacionProducto.CategoriaInvalida;
+            }
             catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
             {
-                return ResultadoOperacionProducto.SkuDuplicado;
+                return ClasificarDuplicadoProducto(ex);
             }
         }
 
@@ -128,13 +136,154 @@ namespace MiniVentas.Data
             return resultado is true ? ResultadoOperacionProducto.Exito : ResultadoOperacionProducto.NoEncontrado;
         }
 
+        public async Task<List<HistorialPrecioDto>> ListarHistorialPrecios(int productoId)
+        {
+            var lista = new List<HistorialPrecioDto>();
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ListarHistorialPreciosProducto", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                lista.Add(new HistorialPrecioDto
+                {
+                    HistorialPrecioId = (int)dr["historial_precio_id"],
+                    ProductoId = (int)dr["producto_id"],
+                    PrecioAnterior = (decimal)dr["precio_anterior"],
+                    PrecioNuevo = (decimal)dr["precio_nuevo"],
+                    CostoAnterior = dr["costo_anterior"] is DBNull ? null : (decimal)dr["costo_anterior"],
+                    CostoNuevo = dr["costo_nuevo"] is DBNull ? null : (decimal)dr["costo_nuevo"],
+                    UsuarioNombre = (string)dr["usuario_nombre"],
+                    Motivo = dr["motivo"] is DBNull ? null : (string)dr["motivo"],
+                    CambiadoEnUtc = (DateTime)dr["cambiado_en"]
+                });
+            }
+
+            return lista;
+        }
+
+        public async Task<List<Categoria>> ListarCategorias(bool? soloActivas = null)
+        {
+            var lista = new List<Categoria>();
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ListarCategorias", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@solo_activas", SqlDbType.Bit).Value =
+                soloActivas.HasValue ? soloActivas.Value : DBNull.Value;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                lista.Add(new Categoria
+                {
+                    CategoriaId = (int)dr["categoria_id"],
+                    Codigo = (string)dr["codigo"],
+                    Nombre = (string)dr["nombre"],
+                    Activo = (bool)dr["activo"],
+                    TotalProductos = (int)dr["total_productos"]
+                });
+            }
+
+            return lista;
+        }
+
+        public async Task<ResultadoOperacionCategoria> CrearCategoria(Categoria categoria)
+        {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_CrearCategoria", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = categoria.Codigo;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 80).Value = categoria.Nombre;
+
+            await connection.OpenAsync();
+
+            try
+            {
+                categoria.CategoriaId = Convert.ToInt32(await command.ExecuteScalarAsync());
+                return ResultadoOperacionCategoria.Exito;
+            }
+            catch (SqlException ex) when (ex.Number is CodigosErrorSql.RestriccionUnica or CodigosErrorSql.IndiceUnico)
+            {
+                return ResultadoOperacionCategoria.Duplicado;
+            }
+        }
+
+        public async Task<ResultadoOperacionCategoria> CambiarEstadoCategoria(int categoriaId, bool activo)
+        {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_CambiarEstadoCategoria", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@categoria_id", SqlDbType.Int).Value = categoriaId;
+            command.Parameters.Add("@activo", SqlDbType.Bit).Value = activo;
+
+            await connection.OpenAsync();
+            var resultado = await command.ExecuteScalarAsync();
+            return resultado is true ? ResultadoOperacionCategoria.Exito : ResultadoOperacionCategoria.NoEncontrado;
+        }
+
+        private static void AgregarParametrosProducto(SqlCommand command, Producto producto)
+        {
+            command.Parameters.Add("@sku", SqlDbType.VarChar, 32).Value = producto.Sku;
+            command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = producto.Nombre;
+
+            var paramPrecio = command.Parameters.Add("@precio_venta", SqlDbType.Decimal);
+            paramPrecio.Precision = 12;
+            paramPrecio.Scale = 2;
+            paramPrecio.Value = producto.PrecioVenta;
+
+            command.Parameters.Add("@activo", SqlDbType.Bit).Value = producto.Activo;
+            command.Parameters.Add("@categoria_id", SqlDbType.Int).Value =
+                producto.CategoriaId.HasValue ? producto.CategoriaId.Value : DBNull.Value;
+            command.Parameters.Add("@codigo_barras", SqlDbType.VarChar, 32).Value =
+                string.IsNullOrWhiteSpace(producto.CodigoBarras) ? DBNull.Value : producto.CodigoBarras.Trim();
+            command.Parameters.Add("@marca", SqlDbType.NVarChar, 60).Value =
+                string.IsNullOrWhiteSpace(producto.Marca) ? DBNull.Value : producto.Marca.Trim();
+            command.Parameters.Add("@unidad_medida", SqlDbType.VarChar, 5).Value =
+                string.IsNullOrWhiteSpace(producto.UnidadMedida) ? UnidadMedidaSunat.Unidad.Codigo : producto.UnidadMedida.Trim();
+            command.Parameters.Add("@tipo_afectacion_igv", SqlDbType.Char, 2).Value =
+                string.IsNullOrWhiteSpace(producto.TipoAfectacionIgv) ? TipoAfectacionIgvSunat.Gravado.Codigo : producto.TipoAfectacionIgv.Trim();
+
+            var paramCosto = command.Parameters.Add("@precio_costo", SqlDbType.Decimal);
+            paramCosto.Precision = 12;
+            paramCosto.Scale = 2;
+            paramCosto.Value = producto.PrecioCosto.HasValue ? producto.PrecioCosto.Value : DBNull.Value;
+
+            command.Parameters.Add("@controla_stock", SqlDbType.Bit).Value = producto.ControlaStock;
+        }
+
+        private static ResultadoOperacionProducto ClasificarDuplicadoProducto(SqlException ex)
+        {
+            return ex.Message.Contains("UX_PRODUCTO_codigo_barras", StringComparison.OrdinalIgnoreCase)
+                ? ResultadoOperacionProducto.CodigoBarrasDuplicado
+                : ResultadoOperacionProducto.SkuDuplicado;
+        }
+
         private static Producto MapearProducto(SqlDataReader dr) => new()
         {
             ProductoId = (int)dr["producto_id"],
             Sku = (string)dr["sku"],
             Nombre = (string)dr["nombre"],
             PrecioVenta = (decimal)dr["precio_venta"],
-            Activo = (bool)dr["activo"]
+            Activo = (bool)dr["activo"],
+            CategoriaId = dr["categoria_id"] is DBNull ? null : (int)dr["categoria_id"],
+            CategoriaCodigo = dr["categoria_codigo"] is DBNull ? null : (string)dr["categoria_codigo"],
+            CategoriaNombre = dr["categoria_nombre"] is DBNull ? null : (string)dr["categoria_nombre"],
+            CodigoBarras = dr["codigo_barras"] is DBNull ? null : (string)dr["codigo_barras"],
+            Marca = dr["marca"] is DBNull ? null : (string)dr["marca"],
+            UnidadMedida = (string)dr["unidad_medida"],
+            TipoAfectacionIgv = (string)dr["tipo_afectacion_igv"],
+            PrecioCosto = dr["precio_costo"] is DBNull ? null : (decimal)dr["precio_costo"],
+            ControlaStock = (bool)dr["controla_stock"]
         };
     }
 }
