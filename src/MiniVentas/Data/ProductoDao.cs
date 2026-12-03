@@ -23,7 +23,7 @@ namespace MiniVentas.Data
         {
             var lista = new List<Producto>();
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ListarProductos", connection);
+            using var command = new SqlCommand("inventario.sp_ListarProductos", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 120).Value =
@@ -49,7 +49,7 @@ namespace MiniVentas.Data
         public async Task<Producto?> ObtenerPorId(int productoId)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ObtenerProductoPorId", connection);
+            using var command = new SqlCommand("inventario.sp_ObtenerProductoPorId", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
@@ -66,7 +66,7 @@ namespace MiniVentas.Data
         public async Task<ResultadoOperacionProducto> Crear(Producto producto)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_CrearProducto", connection);
+            using var command = new SqlCommand("inventario.sp_CrearProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             AgregarParametrosProducto(command, producto);
@@ -91,7 +91,7 @@ namespace MiniVentas.Data
         public async Task<ResultadoOperacionProducto> Actualizar(Producto producto)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ActualizarProducto", connection);
+            using var command = new SqlCommand("inventario.sp_ActualizarProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = producto.ProductoId;
@@ -123,7 +123,7 @@ namespace MiniVentas.Data
             string? motivo)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ActualizarPrecioProducto", connection);
+            using var command = new SqlCommand("inventario.sp_ActualizarPrecioProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
@@ -151,7 +151,7 @@ namespace MiniVentas.Data
         public async Task<ResultadoOperacionProducto> CambiarEstado(int productoId, bool activo)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_CambiarEstadoProducto", connection);
+            using var command = new SqlCommand("inventario.sp_CambiarEstadoProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
@@ -166,7 +166,7 @@ namespace MiniVentas.Data
         {
             var lista = new List<HistorialPrecioDto>();
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ListarHistorialPreciosProducto", connection);
+            using var command = new SqlCommand("inventario.sp_ListarHistorialPreciosProducto", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@producto_id", SqlDbType.Int).Value = productoId;
@@ -197,7 +197,7 @@ namespace MiniVentas.Data
         {
             var lista = new List<Categoria>();
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_ListarCategorias", connection);
+            using var command = new SqlCommand("inventario.sp_ListarCategorias", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@solo_activas", SqlDbType.Bit).Value =
@@ -224,7 +224,7 @@ namespace MiniVentas.Data
         public async Task<ResultadoOperacionCategoria> CrearCategoria(Categoria categoria)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_CrearCategoria", connection);
+            using var command = new SqlCommand("inventario.sp_CrearCategoria", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@codigo", SqlDbType.VarChar, 24).Value = categoria.Codigo;
@@ -246,7 +246,7 @@ namespace MiniVentas.Data
         public async Task<ResultadoOperacionCategoria> CambiarEstadoCategoria(int categoriaId, bool activo)
         {
             using var connection = _conexion.ObtenerConexion();
-            using var command = new SqlCommand("ventas.sp_CambiarEstadoCategoria", connection);
+            using var command = new SqlCommand("inventario.sp_CambiarEstadoCategoria", connection);
 
             command.CommandType = CommandType.StoredProcedure;
             command.Parameters.Add("@categoria_id", SqlDbType.Int).Value = categoriaId;

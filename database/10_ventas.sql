@@ -127,7 +127,7 @@ BEGIN
         pd.precio_unitario,
         CAST(ROUND(pd.cantidad * pd.precio_unitario, 2) AS DECIMAL(12,2)) AS importe
     FROM ventas.PEDIDO_DETALLE pd
-    INNER JOIN ventas.PRODUCTO pr ON pd.producto_id = pr.producto_id
+    INNER JOIN inventario.PRODUCTO pr ON pd.producto_id = pr.producto_id
     WHERE pd.pedido_id = @pedido_id
     ORDER BY pd.pedido_detalle_id ASC;
 
@@ -232,7 +232,7 @@ BEGIN
         p.precio_venta,
         CAST(ROUND(SUM(d.cantidad) * p.precio_venta, 2) AS DECIMAL(12,2)) AS importe
     FROM @detalles d
-    INNER JOIN ventas.PRODUCTO p ON d.producto_id = p.producto_id
+    INNER JOIN inventario.PRODUCTO p ON d.producto_id = p.producto_id
     WHERE p.activo = 1
     GROUP BY d.producto_id, p.nombre, p.precio_venta;
 

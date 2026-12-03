@@ -97,26 +97,26 @@ IF NOT EXISTS (SELECT 1 FROM despacho.TRANSPORTISTA WHERE ruc = '20100000002')
 GO
 
 -- Categorías iniciales de Productos
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'POLOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('POLOS', N'Polos', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'POLOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('POLOS', N'Polos', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'CAMISAS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('CAMISAS', N'Camisas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'CAMISAS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('CAMISAS', N'Camisas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'PANTALONES')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('PANTALONES', N'Pantalones y Jeans', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'PANTALONES')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('PANTALONES', N'Pantalones y Jeans', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'ABRIGOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('ABRIGOS', N'Poleras y Casacas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'ABRIGOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('ABRIGOS', N'Poleras y Casacas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'CALZADO')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('CALZADO', N'Calzado', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'CALZADO')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('CALZADO', N'Calzado', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'ACCESORIOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('ACCESORIOS', N'Accesorios y Mochilas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'ACCESORIOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('ACCESORIOS', N'Accesorios y Mochilas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'SERVICIOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('SERVICIOS', N'Servicios y Entregas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'SERVICIOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('SERVICIOS', N'Servicios y Entregas', 1);
 GO
 
 -- Tipos de Movimiento de Inventario

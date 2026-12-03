@@ -5,9 +5,9 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-IF OBJECT_ID(N'ventas.CATEGORIA', N'U') IS NULL
+IF OBJECT_ID(N'inventario.CATEGORIA', N'U') IS NULL
 BEGIN
-    CREATE TABLE ventas.CATEGORIA (
+    CREATE TABLE inventario.CATEGORIA (
         categoria_id INT IDENTITY(1,1) NOT NULL,
         codigo VARCHAR(24) NOT NULL,
         nombre NVARCHAR(80) NOT NULL,
@@ -19,50 +19,50 @@ BEGIN
 END
 GO
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'categoria_id') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD categoria_id INT NULL;
+IF COL_LENGTH(N'inventario.PRODUCTO', N'categoria_id') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD categoria_id INT NULL;
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'codigo_barras') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD codigo_barras VARCHAR(32) NULL;
+IF COL_LENGTH(N'inventario.PRODUCTO', N'codigo_barras') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD codigo_barras VARCHAR(32) NULL;
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'marca') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD marca NVARCHAR(60) NULL;
+IF COL_LENGTH(N'inventario.PRODUCTO', N'marca') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD marca NVARCHAR(60) NULL;
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'unidad_medida') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD unidad_medida VARCHAR(5) NOT NULL CONSTRAINT DF_PRODUCTO_unidad_medida DEFAULT ('NIU');
+IF COL_LENGTH(N'inventario.PRODUCTO', N'unidad_medida') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD unidad_medida VARCHAR(5) NOT NULL CONSTRAINT DF_PRODUCTO_unidad_medida DEFAULT ('NIU');
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'tipo_afectacion_igv') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD tipo_afectacion_igv CHAR(2) NOT NULL CONSTRAINT DF_PRODUCTO_tipo_afectacion_igv DEFAULT ('10');
+IF COL_LENGTH(N'inventario.PRODUCTO', N'tipo_afectacion_igv') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD tipo_afectacion_igv CHAR(2) NOT NULL CONSTRAINT DF_PRODUCTO_tipo_afectacion_igv DEFAULT ('10');
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'precio_costo') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD precio_costo DECIMAL(12,2) NULL;
+IF COL_LENGTH(N'inventario.PRODUCTO', N'precio_costo') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD precio_costo DECIMAL(12,2) NULL;
 
-IF COL_LENGTH(N'ventas.PRODUCTO', N'controla_stock') IS NULL
-    ALTER TABLE ventas.PRODUCTO ADD controla_stock BIT NOT NULL CONSTRAINT DF_PRODUCTO_controla_stock DEFAULT (1);
+IF COL_LENGTH(N'inventario.PRODUCTO', N'controla_stock') IS NULL
+    ALTER TABLE inventario.PRODUCTO ADD controla_stock BIT NOT NULL CONSTRAINT DF_PRODUCTO_controla_stock DEFAULT (1);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_PRODUCTO_CATEGORIA' AND parent_object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    ALTER TABLE ventas.PRODUCTO ADD CONSTRAINT FK_PRODUCTO_CATEGORIA FOREIGN KEY (categoria_id) REFERENCES ventas.CATEGORIA(categoria_id);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_PRODUCTO_CATEGORIA' AND parent_object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    ALTER TABLE inventario.PRODUCTO ADD CONSTRAINT FK_PRODUCTO_CATEGORIA FOREIGN KEY (categoria_id) REFERENCES inventario.CATEGORIA(categoria_id);
 
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_precio_costo' AND parent_object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    ALTER TABLE ventas.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_precio_costo CHECK (precio_costo IS NULL OR precio_costo >= 0);
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_precio_costo' AND parent_object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    ALTER TABLE inventario.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_precio_costo CHECK (precio_costo IS NULL OR precio_costo >= 0);
 
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_unidad_medida' AND parent_object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    ALTER TABLE ventas.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_unidad_medida CHECK (unidad_medida IN ('NIU', 'ZZ', 'BX', 'KGM', 'LTR', 'MTR', 'PK'));
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_unidad_medida' AND parent_object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    ALTER TABLE inventario.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_unidad_medida CHECK (unidad_medida IN ('NIU', 'ZZ', 'BX', 'KGM', 'LTR', 'MTR', 'PK'));
 
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_tipo_afectacion_igv' AND parent_object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    ALTER TABLE ventas.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_tipo_afectacion_igv CHECK (tipo_afectacion_igv IN ('10', '20', '30'));
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_tipo_afectacion_igv' AND parent_object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    ALTER TABLE inventario.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_tipo_afectacion_igv CHECK (tipo_afectacion_igv IN ('10', '20', '30'));
 
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_servicio_sin_stock' AND parent_object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    ALTER TABLE ventas.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_servicio_sin_stock CHECK (unidad_medida <> 'ZZ' OR controla_stock = 0);
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PRODUCTO_servicio_sin_stock' AND parent_object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    ALTER TABLE inventario.PRODUCTO ADD CONSTRAINT CK_PRODUCTO_servicio_sin_stock CHECK (unidad_medida <> 'ZZ' OR controla_stock = 0);
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_PRODUCTO_codigo_barras' AND object_id = OBJECT_ID(N'ventas.PRODUCTO'))
-    CREATE UNIQUE INDEX UX_PRODUCTO_codigo_barras ON ventas.PRODUCTO (codigo_barras) WHERE codigo_barras IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_PRODUCTO_codigo_barras' AND object_id = OBJECT_ID(N'inventario.PRODUCTO'))
+    CREATE UNIQUE INDEX UX_PRODUCTO_codigo_barras ON inventario.PRODUCTO (codigo_barras) WHERE codigo_barras IS NOT NULL;
 GO
 
-IF OBJECT_ID(N'ventas.PRODUCTO_PRECIO_HISTORIAL', N'U') IS NULL
+IF OBJECT_ID(N'inventario.PRODUCTO_PRECIO_HISTORIAL', N'U') IS NULL
 BEGIN
-    CREATE TABLE ventas.PRODUCTO_PRECIO_HISTORIAL (
+    CREATE TABLE inventario.PRODUCTO_PRECIO_HISTORIAL (
         historial_precio_id INT IDENTITY(1,1) NOT NULL,
         producto_id INT NOT NULL,
         precio_anterior DECIMAL(12,2) NOT NULL,
@@ -73,14 +73,14 @@ BEGIN
         motivo NVARCHAR(160) NULL,
         cambiado_en DATETIME2 NOT NULL CONSTRAINT DF_PRODUCTO_PRECIO_HISTORIAL_cambiado_en DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT PK_PRODUCTO_PRECIO_HISTORIAL PRIMARY KEY (historial_precio_id),
-        CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id)
     );
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha' AND object_id = OBJECT_ID(N'ventas.PRODUCTO_PRECIO_HISTORIAL'))
-    CREATE INDEX IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha ON ventas.PRODUCTO_PRECIO_HISTORIAL (producto_id, cambiado_en DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha' AND object_id = OBJECT_ID(N'inventario.PRODUCTO_PRECIO_HISTORIAL'))
+    CREATE INDEX IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha ON inventario.PRODUCTO_PRECIO_HISTORIAL (producto_id, cambiado_en DESC);
 GO
 
 IF COL_LENGTH(N'ventas.PEDIDO_DETALLE', N'unidad_medida') IS NULL
@@ -97,35 +97,35 @@ IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PEDIDO_DETA
     ALTER TABLE ventas.PEDIDO_DETALLE ADD CONSTRAINT CK_PEDIDO_DETALLE_tipo_afectacion_igv CHECK (tipo_afectacion_igv IN ('10', '20', '30'));
 GO
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'POLOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('POLOS', N'Polos', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'POLOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('POLOS', N'Polos', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'CAMISAS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('CAMISAS', N'Camisas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'CAMISAS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('CAMISAS', N'Camisas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'PANTALONES')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('PANTALONES', N'Pantalones y Jeans', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'PANTALONES')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('PANTALONES', N'Pantalones y Jeans', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'ABRIGOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('ABRIGOS', N'Poleras y Casacas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'ABRIGOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('ABRIGOS', N'Poleras y Casacas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'CALZADO')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('CALZADO', N'Calzado', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'CALZADO')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('CALZADO', N'Calzado', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'ACCESORIOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('ACCESORIOS', N'Accesorios y Mochilas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'ACCESORIOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('ACCESORIOS', N'Accesorios y Mochilas', 1);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'SERVICIOS')
-    INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('SERVICIOS', N'Servicios y Entregas', 1);
+IF NOT EXISTS (SELECT 1 FROM inventario.CATEGORIA WHERE codigo = 'SERVICIOS')
+    INSERT INTO inventario.CATEGORIA (codigo, nombre, activo) VALUES ('SERVICIOS', N'Servicios y Entregas', 1);
 GO
 
-DECLARE @catPolos INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'POLOS');
-DECLARE @catCamisas INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'CAMISAS');
-DECLARE @catPantalones INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'PANTALONES');
-DECLARE @catAbrigos INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'ABRIGOS');
-DECLARE @catCalzado INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'CALZADO');
-DECLARE @catAccesorios INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'ACCESORIOS');
-DECLARE @catServicios INT = (SELECT categoria_id FROM ventas.CATEGORIA WHERE codigo = 'SERVICIOS');
+DECLARE @catPolos INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'POLOS');
+DECLARE @catCamisas INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'CAMISAS');
+DECLARE @catPantalones INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'PANTALONES');
+DECLARE @catAbrigos INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'ABRIGOS');
+DECLARE @catCalzado INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'CALZADO');
+DECLARE @catAccesorios INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'ACCESORIOS');
+DECLARE @catServicios INT = (SELECT categoria_id FROM inventario.CATEGORIA WHERE codigo = 'SERVICIOS');
 
 UPDATE p
 SET
@@ -166,41 +166,41 @@ SET
                 ELSE p.precio_venta * 0.56
             END, 2) AS DECIMAL(12,2))
     )
-FROM ventas.PRODUCTO p
+FROM inventario.PRODUCTO p
 WHERE p.categoria_id IS NULL
    OR p.marca IS NULL
    OR p.precio_costo IS NULL
    OR (p.codigo_barras IS NULL AND p.sku NOT LIKE 'SRV-%');
 
-IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO WHERE sku = 'SRV-ENV-LIMA')
-    INSERT INTO ventas.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
+IF NOT EXISTS (SELECT 1 FROM inventario.PRODUCTO WHERE sku = 'SRV-ENV-LIMA')
+    INSERT INTO inventario.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
     VALUES ('SRV-ENV-LIMA', N'Servicio de Delivery Express Lima', 15.00, 1, @catServicios, NULL, N'MINIVENTAS', 'ZZ', '10', 8.00, 0);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO WHERE sku = 'SRV-BOR-EMP')
-    INSERT INTO ventas.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
+IF NOT EXISTS (SELECT 1 FROM inventario.PRODUCTO WHERE sku = 'SRV-BOR-EMP')
+    INSERT INTO inventario.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
     VALUES ('SRV-BOR-EMP', N'Servicio de Bordado Personalizado', 12.00, 1, @catServicios, NULL, N'ATELIER LIMA', 'ZZ', '10', 4.00, 0);
 
-IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO WHERE sku = 'ACC-CAT-MOD')
-    INSERT INTO ventas.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
+IF NOT EXISTS (SELECT 1 FROM inventario.PRODUCTO WHERE sku = 'ACC-CAT-MOD')
+    INSERT INTO inventario.PRODUCTO (sku, nombre, precio_venta, activo, categoria_id, codigo_barras, marca, unidad_medida, tipo_afectacion_igv, precio_costo, controla_stock)
     VALUES ('ACC-CAT-MOD', N'Libro Lookbook Moda Urbana Temporada', 25.00, 1, @catAccesorios, '7751000090014', N'EDICIONES LIMA', 'NIU', '10', 14.00, 1);
 ELSE
-    UPDATE ventas.PRODUCTO
+    UPDATE inventario.PRODUCTO
     SET tipo_afectacion_igv = '10'
     WHERE sku = 'ACC-CAT-MOD' AND tipo_afectacion_igv <> '10';
 GO
 
-IF NOT EXISTS (SELECT 1 FROM ventas.PRODUCTO_PRECIO_HISTORIAL)
+IF NOT EXISTS (SELECT 1 FROM inventario.PRODUCTO_PRECIO_HISTORIAL)
 BEGIN
     DECLARE @adminId INT = (SELECT TOP 1 usuario_id FROM seguridad.USUARIO ORDER BY usuario_id ASC);
-    DECLARE @p1 INT = (SELECT producto_id FROM ventas.PRODUCTO WHERE sku = 'POL-PIQ-BL-M');
-    DECLARE @p2 INT = (SELECT producto_id FROM ventas.PRODUCTO WHERE sku = 'JEA-SLM-AZ-32');
+    DECLARE @p1 INT = (SELECT producto_id FROM inventario.PRODUCTO WHERE sku = 'POL-PIQ-BL-M');
+    DECLARE @p2 INT = (SELECT producto_id FROM inventario.PRODUCTO WHERE sku = 'JEA-SLM-AZ-32');
 
     IF @p1 IS NOT NULL
-        INSERT INTO ventas.PRODUCTO_PRECIO_HISTORIAL (producto_id, precio_anterior, precio_nuevo, costo_anterior, costo_nuevo, usuario_id, motivo, cambiado_en)
+        INSERT INTO inventario.PRODUCTO_PRECIO_HISTORIAL (producto_id, precio_anterior, precio_nuevo, costo_anterior, costo_nuevo, usuario_id, motivo, cambiado_en)
         VALUES (@p1, 54.90, 59.90, 31.00, 33.54, @adminId, N'Actualización de lista temporada', DATEADD(DAY, -7, SYSUTCDATETIME()));
 
     IF @p2 IS NOT NULL
-        INSERT INTO ventas.PRODUCTO_PRECIO_HISTORIAL (producto_id, precio_anterior, precio_nuevo, costo_anterior, costo_nuevo, usuario_id, motivo, cambiado_en)
+        INSERT INTO inventario.PRODUCTO_PRECIO_HISTORIAL (producto_id, precio_anterior, precio_nuevo, costo_anterior, costo_nuevo, usuario_id, motivo, cambiado_en)
         VALUES (@p2, 139.00, 149.00, 79.00, 83.44, @adminId, N'Ajuste por reposición de lote', DATEADD(DAY, -3, SYSUTCDATETIME()));
 END
 GO

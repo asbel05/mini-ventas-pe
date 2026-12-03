@@ -35,7 +35,7 @@ BEGIN
         CONSTRAINT PK_STOCK_TIENDA PRIMARY KEY (stock_tienda_id),
         CONSTRAINT UQ_STOCK_TIENDA_tienda_producto UNIQUE (tienda_id, producto_id),
         CONSTRAINT FK_STOCK_TIENDA_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id),
-        CONSTRAINT FK_STOCK_TIENDA_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_STOCK_TIENDA_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT CK_STOCK_TIENDA_stock_actual CHECK (stock_actual >= 0),
         CONSTRAINT CK_STOCK_TIENDA_stock_minimo CHECK (stock_minimo >= 0)
     );
@@ -59,7 +59,7 @@ BEGIN
         registrado_en DATETIME2 NOT NULL CONSTRAINT DF_MOVIMIENTO_STOCK_registrado_en DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT PK_MOVIMIENTO_STOCK PRIMARY KEY (movimiento_stock_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id),
-        CONSTRAINT FK_MOVIMIENTO_STOCK_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_MOVIMIENTO_STOCK_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_TIPO FOREIGN KEY (tipo_movimiento_id) REFERENCES inventario.TIPO_MOVIMIENTO(tipo_movimiento_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_PEDIDO FOREIGN KEY (pedido_id) REFERENCES ventas.PEDIDO(pedido_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id),
@@ -138,7 +138,7 @@ SELECT
         END AS DECIMAL(12,3)) AS stock_inicial,
     CAST(CASE WHEN p.sku LIKE 'ZAP-%' OR p.sku LIKE 'BOT-%' OR p.sku LIKE 'CAS-%' THEN 4 ELSE 6 END AS DECIMAL(12,3)) AS stock_minimo
 FROM ventas.TIENDA t
-CROSS JOIN ventas.PRODUCTO p
+CROSS JOIN inventario.PRODUCTO p
 WHERE t.activo = 1
   AND p.controla_stock = 1
   AND NOT EXISTS (

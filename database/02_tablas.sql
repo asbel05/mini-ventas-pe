@@ -87,9 +87,10 @@ BEGIN
 END
 GO
 
-IF OBJECT_ID(N'ventas.CATEGORIA', N'U') IS NULL
+-- ESQUEMA INVENTARIO (MAESTROS DE PRODUCTOS)
+IF OBJECT_ID(N'inventario.CATEGORIA', N'U') IS NULL
 BEGIN
-    CREATE TABLE ventas.CATEGORIA (
+    CREATE TABLE inventario.CATEGORIA (
         categoria_id INT IDENTITY(1,1) NOT NULL,
         codigo VARCHAR(24) NOT NULL,
         nombre NVARCHAR(80) NOT NULL,
@@ -101,9 +102,9 @@ BEGIN
 END
 GO
 
-IF OBJECT_ID(N'ventas.PRODUCTO', N'U') IS NULL
+IF OBJECT_ID(N'inventario.PRODUCTO', N'U') IS NULL
 BEGIN
-    CREATE TABLE ventas.PRODUCTO (
+    CREATE TABLE inventario.PRODUCTO (
         producto_id INT IDENTITY(1,1) NOT NULL,
         sku VARCHAR(32) NOT NULL,
         nombre NVARCHAR(120) NOT NULL,
@@ -118,7 +119,7 @@ BEGIN
         controla_stock BIT NOT NULL CONSTRAINT DF_PRODUCTO_controla_stock DEFAULT (1),
         CONSTRAINT PK_PRODUCTO PRIMARY KEY (producto_id),
         CONSTRAINT UQ_PRODUCTO_sku UNIQUE (sku),
-        CONSTRAINT FK_PRODUCTO_CATEGORIA FOREIGN KEY (categoria_id) REFERENCES ventas.CATEGORIA(categoria_id),
+        CONSTRAINT FK_PRODUCTO_CATEGORIA FOREIGN KEY (categoria_id) REFERENCES inventario.CATEGORIA(categoria_id),
         CONSTRAINT CK_PRODUCTO_precio CHECK (precio_venta >= 0.10),
         CONSTRAINT CK_PRODUCTO_precio_costo CHECK (precio_costo IS NULL OR precio_costo >= 0),
         CONSTRAINT CK_PRODUCTO_unidad_medida CHECK (unidad_medida IN ('NIU', 'ZZ', 'BX', 'KGM', 'LTR', 'MTR', 'PK')),
@@ -132,18 +133,18 @@ IF NOT EXISTS (
     SELECT 1
     FROM sys.indexes
     WHERE name = N'UX_PRODUCTO_codigo_barras'
-      AND object_id = OBJECT_ID(N'ventas.PRODUCTO')
+      AND object_id = OBJECT_ID(N'inventario.PRODUCTO')
 )
 BEGIN
     CREATE UNIQUE INDEX UX_PRODUCTO_codigo_barras
-        ON ventas.PRODUCTO (codigo_barras)
+        ON inventario.PRODUCTO (codigo_barras)
         WHERE codigo_barras IS NOT NULL;
 END
 GO
 
-IF OBJECT_ID(N'ventas.PRODUCTO_PRECIO_HISTORIAL', N'U') IS NULL
+IF OBJECT_ID(N'inventario.PRODUCTO_PRECIO_HISTORIAL', N'U') IS NULL
 BEGIN
-    CREATE TABLE ventas.PRODUCTO_PRECIO_HISTORIAL (
+    CREATE TABLE inventario.PRODUCTO_PRECIO_HISTORIAL (
         historial_precio_id INT IDENTITY(1,1) NOT NULL,
         producto_id INT NOT NULL,
         precio_anterior DECIMAL(12,2) NOT NULL,
@@ -154,7 +155,7 @@ BEGIN
         motivo NVARCHAR(160) NULL,
         cambiado_en DATETIME2 NOT NULL CONSTRAINT DF_PRODUCTO_PRECIO_HISTORIAL_cambiado_en DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT PK_PRODUCTO_PRECIO_HISTORIAL PRIMARY KEY (historial_precio_id),
-        CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT FK_PRODUCTO_PRECIO_HISTORIAL_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id)
     );
 END
@@ -164,11 +165,11 @@ IF NOT EXISTS (
     SELECT 1
     FROM sys.indexes
     WHERE name = N'IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha'
-      AND object_id = OBJECT_ID(N'ventas.PRODUCTO_PRECIO_HISTORIAL')
+      AND object_id = OBJECT_ID(N'inventario.PRODUCTO_PRECIO_HISTORIAL')
 )
 BEGIN
     CREATE INDEX IX_PRODUCTO_PRECIO_HISTORIAL_producto_fecha
-        ON ventas.PRODUCTO_PRECIO_HISTORIAL (producto_id, cambiado_en DESC);
+        ON inventario.PRODUCTO_PRECIO_HISTORIAL (producto_id, cambiado_en DESC);
 END
 GO
 
@@ -222,7 +223,7 @@ BEGIN
         tipo_afectacion_igv CHAR(2) NOT NULL CONSTRAINT DF_PEDIDO_DETALLE_tipo_afectacion_igv DEFAULT ('10'),
         CONSTRAINT PK_PEDIDO_DETALLE PRIMARY KEY (pedido_detalle_id),
         CONSTRAINT FK_PEDIDO_DETALLE_PEDIDO FOREIGN KEY (pedido_id) REFERENCES ventas.PEDIDO(pedido_id),
-        CONSTRAINT FK_PEDIDO_DETALLE_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_PEDIDO_DETALLE_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT CK_PEDIDO_DETALLE_cantidad CHECK (cantidad > 0),
         CONSTRAINT CK_PEDIDO_DETALLE_precio CHECK (precio_unitario >= 0),
         CONSTRAINT CK_PEDIDO_DETALLE_unidad_medida CHECK (unidad_medida IN ('NIU', 'ZZ', 'BX', 'KGM', 'LTR', 'MTR', 'PK')),
@@ -429,7 +430,7 @@ BEGIN
         CONSTRAINT PK_STOCK_TIENDA PRIMARY KEY (stock_tienda_id),
         CONSTRAINT UQ_STOCK_TIENDA_tienda_producto UNIQUE (tienda_id, producto_id),
         CONSTRAINT FK_STOCK_TIENDA_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id),
-        CONSTRAINT FK_STOCK_TIENDA_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_STOCK_TIENDA_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT CK_STOCK_TIENDA_stock_actual CHECK (stock_actual >= 0),
         CONSTRAINT CK_STOCK_TIENDA_stock_minimo CHECK (stock_minimo >= 0)
     );
@@ -453,7 +454,7 @@ BEGIN
         registrado_en DATETIME2 NOT NULL CONSTRAINT DF_MOVIMIENTO_STOCK_registrado_en DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT PK_MOVIMIENTO_STOCK PRIMARY KEY (movimiento_stock_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_TIENDA FOREIGN KEY (tienda_id) REFERENCES ventas.TIENDA(tienda_id),
-        CONSTRAINT FK_MOVIMIENTO_STOCK_PRODUCTO FOREIGN KEY (producto_id) REFERENCES ventas.PRODUCTO(producto_id),
+        CONSTRAINT FK_MOVIMIENTO_STOCK_PRODUCTO FOREIGN KEY (producto_id) REFERENCES inventario.PRODUCTO(producto_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_TIPO FOREIGN KEY (tipo_movimiento_id) REFERENCES inventario.TIPO_MOVIMIENTO(tipo_movimiento_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_PEDIDO FOREIGN KEY (pedido_id) REFERENCES ventas.PEDIDO(pedido_id),
         CONSTRAINT FK_MOVIMIENTO_STOCK_USUARIO FOREIGN KEY (usuario_id) REFERENCES seguridad.USUARIO(usuario_id),
