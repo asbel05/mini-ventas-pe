@@ -1,29 +1,52 @@
 @model MiniVentas.ViewModels.Productos.ProductoIndexViewModel
 @{
     ViewData["Title"] = "Productos";
+    var esAdmin = User.IsInRole("ADMIN");
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
         <h3 class="fw-bold mb-1">Catálogo de Productos</h3>
     </div>
-    <a asp-action="Crear" class="btn btn-primary d-flex align-items-center gap-2">
-        <i class="bi bi-plus-lg"></i>
-        <span>Nuevo Producto</span>
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        @if (esAdmin)
+        {
+            <button type="button"
+                    class="btn btn-secondary d-flex align-items-center gap-2"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalCategorias">
+                <i class="bi bi-folder2"></i>
+                <span>Categorías</span>
+            </button>
+        }
+        <a asp-action="Crear" class="btn btn-primary d-flex align-items-center gap-2">
+            <i class="bi bi-plus-lg"></i>
+            <span>Nuevo Producto</span>
+        </a>
+    </div>
 </div>
 
 <div class="card mb-4">
     <div class="card-body">
-        <form method="get" asp-action="Index" class="row g-2 align-items-end">
-            <div class="col-md-6">
-                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar por SKU o Nombre</label>
+        <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <div class="col-12 col-md-6 col-lg-5">
+                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar SKU, cód. barras, nombre o marca</label>
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
                     <input asp-for="Busqueda" class="form-control" />
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-6 col-md-3 col-lg-3">
+                <label asp-for="CategoriaId" class="form-label small fw-semibold text-muted">Categoría</label>
+                <select asp-for="CategoriaId" class="form-select">
+                    <option value="">Todas</option>
+                    @foreach (var cat in Model.Categorias)
+                    {
+                        <option value="@cat.CategoriaId">@cat.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
                 <label asp-for="SoloActivos" class="form-label small fw-semibold text-muted">Estado</label>
                 <select asp-for="SoloActivos" class="form-select">
                     <option value="">Todos</option>
@@ -31,9 +54,9 @@
                     <option value="false">Solo Inactivos</option>
                 </select>
             </div>
-            <div class="col-md-3 d-flex gap-2">
+            <div class="col-12 col-lg-2 d-flex gap-2">
                 <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
-                @if (!string.IsNullOrEmpty(Model.Busqueda) || Model.SoloActivos.HasValue)
+                @if (Model.TieneFiltrosActivos)
                 {
                     <a asp-action="Index" class="btn btn-secondary" title="Limpiar filtros">
                         <i class="bi bi-x-lg"></i>
@@ -44,12 +67,22 @@
     </div>
 </div>
 
+@if (Model.TotalProductos > 0)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
+        <span>Mostrando <strong class="text-dark">@Model.TotalProductos</strong> producto(s)</span>
+        <span>Activos: <strong class="text-dark">@Model.TotalActivos</strong></span>
+    </div>
+}
+
 <div class="table-responsive">
     <table class="table table-hover table-bordered align-middle">
         <thead class="table-light">
             <tr>
-                <th class="ps-4">SKU</th>
+                <th class="ps-4">SKU / Cód. Barras</th>
                 <th>Producto</th>
+                <th class="text-center">Unidad</th>
+                <th class="text-end">Costo / Margen</th>
                 <th class="text-end">Precio Venta</th>
                 <th class="text-center">Estado</th>
                 <th class="text-end pe-4">Acciones</th>
@@ -59,9 +92,9 @@
             @if (Model.Productos.Count == 0)
             {
                 <tr>
-                    <td colspan="5" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-box-seam fs-2 d-block mb-2"></i>
-                        No se encontraron productos registrados.
+                        No se encontraron productos con los filtros seleccionados.
                     </td>
                 </tr>
             }
@@ -70,10 +103,63 @@
                 @foreach (var item in Model.Productos)
                 {
                     <tr>
-                        <td class="ps-4 fw-semibold">@item.Sku</td>
-                        <td class="fw-medium">@item.Nombre</td>
-                        <td class="text-end fw-semibold">S/ @item.PrecioVenta.ToString("N2")</td>
-                        <td class="text-center">
+                        <td class="ps-4 text-nowrap">
+                            <div class="fw-semibold">@item.Sku</div>
+                            @if (!string.IsNullOrWhiteSpace(item.CodigoBarras))
+                            {
+                                <small class="text-muted mv-tabular">@item.CodigoBarras</small>
+                            }
+                        </td>
+                        <td>
+                            <div class="fw-medium">@item.Nombre</div>
+                            <small class="text-muted">
+                                @if (!string.IsNullOrWhiteSpace(item.Marca) && !string.IsNullOrWhiteSpace(item.CategoriaNombre))
+                                {
+                                    <span>@item.Marca · @item.CategoriaNombre</span>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(item.CategoriaNombre))
+                                {
+                                    <span>@item.CategoriaNombre</span>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(item.Marca))
+                                {
+                                    <span>@item.Marca</span>
+                                }
+                                else
+                                {
+                                    <span>Sin categoría</span>
+                                }
+                            </small>
+                        </td>
+                        <td class="text-center text-nowrap">
+                            @if (item.EsServicio)
+                            {
+                                <span class="badge bg-info">@item.UnidadMedida</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">@item.UnidadMedida</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (item.PrecioCosto.HasValue)
+                            {
+                                <div class="mv-tabular">S/ @item.PrecioCosto.Value.ToString("N2")</div>
+                                @if (item.MargenPorcentaje.HasValue)
+                                {
+                                    <small class="text-muted mv-tabular">Margen @item.MargenPorcentaje.Value.ToString("N1")%</small>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="fw-semibold mv-tabular">S/ @item.PrecioVenta.ToString("N2")</div>
+                            <small class="text-muted mv-tabular">Sin IGV: S/ @item.ValorVentaSinIgv.ToString("N2")</small>
+                        </td>
+                        <td class="text-center text-nowrap">
                             @if (item.Activo)
                             {
                                 <span class="badge bg-success badge-estado">Activo</span>
@@ -83,8 +169,16 @@
                                 <span class="badge bg-secondary badge-estado">Inactivo</span>
                             }
                         </td>
-                        <td class="text-end pe-4">
+                        <td class="text-end pe-4 text-nowrap">
                             <div class="d-inline-flex gap-1">
+                                <button type="button"
+                                        class="btn btn-sm btn-secondary btn-ver-historial"
+                                        title="Historial de precios"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalHistorialPrecios"
+                                        data-url="@Url.Action("HistorialPreciosJson", "Producto", new { id = item.ProductoId })">
+                                    <i class="bi bi-clock-history"></i>
+                                </button>
                                 <a asp-action="Editar" asp-route-id="@item.ProductoId"
                                    class="btn btn-sm btn-primary" title="Editar">
                                     <i class="bi bi-pencil"></i>
@@ -125,6 +219,125 @@
     </table>
 </div>
 
+<div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="modalHistorialPreciosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="modalHistorialPreciosLabel">Historial de Precios</h5>
+                    <small class="text-muted" id="historialProductoSubtitulo"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="historialCargando" class="text-center py-4 text-muted">
+                    Cargando historial de precios...
+                </div>
+                <div id="historialError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+                <div id="historialVacio" class="text-center py-4 text-muted d-none">
+                    <i class="bi bi-clock-history fs-3 d-block mb-2"></i>
+                    Este producto aún no registra cambios de precio ni costo.
+                </div>
+                <div id="historialContenido" class="table-responsive d-none">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Fecha</th>
+                                <th class="text-end">Precio Venta</th>
+                                <th class="text-end">Costo</th>
+                                <th>Usuario</th>
+                                <th class="pe-3">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historialPreciosBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (esAdmin)
+{
+    <div class="modal fade" id="modalCategorias" tabindex="-1" aria-labelledby="modalCategoriasLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold mb-0" id="modalCategoriasLabel">Categorías de Productos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form asp-action="CrearCategoria" method="post" class="mv-inset mb-4">
+                        <div class="small fw-semibold mb-2">Nueva categoría</div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label for="catCodigo" class="form-label small text-muted">Código</label>
+                                <input type="text" id="catCodigo" name="codigo" class="form-control text-uppercase" maxlength="24" required />
+                            </div>
+                            <div class="col-md-5">
+                                <label for="catNombre" class="form-label small text-muted">Nombre</label>
+                                <input type="text" id="catNombre" name="nombre" class="form-control" maxlength="80" required />
+                            </div>
+                            <div class="col-md-3">
+                                <button type="submit" class="btn btn-primary w-100">Agregar</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Código</th>
+                                    <th>Nombre</th>
+                                    <th class="text-center">Productos</th>
+                                    <th class="text-center">Estado</th>
+                                    <th class="text-end pe-3">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var cat in Model.Categorias)
+                                {
+                                    <tr>
+                                        <td class="ps-3 fw-semibold">@cat.Codigo</td>
+                                        <td>@cat.Nombre</td>
+                                        <td class="text-center mv-tabular">@cat.TotalProductos</td>
+                                        <td class="text-center">
+                                            @if (cat.Activo)
+                                            {
+                                                <span class="badge bg-success badge-estado">Activa</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary badge-estado">Inactiva</span>
+                                            }
+                                        </td>
+                                        <td class="text-end pe-3">
+                                            <form asp-action="CambiarEstadoCategoria" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@cat.CategoriaId" />
+                                                <input type="hidden" name="activo" value="@((!cat.Activo).ToString().ToLowerInvariant())" />
+                                                <button type="submit" class="btn btn-sm @(cat.Activo ? "btn-danger" : "btn-success")">
+                                                    @(cat.Activo ? "Desactivar" : "Activar")
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="modal fade"
      id="modalCambiarEstado"
      tabindex="-1"
@@ -148,6 +361,7 @@
                     <input type="hidden" name="activo" id="inputEstadoActivo" />
                     <input type="hidden" name="busqueda" value="@Model.Busqueda" />
                     <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
+                    <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
                     <button type="submit" class="btn" id="btnConfirmarEstado">Confirmar</button>
                 </form>
             </div>
@@ -157,4 +371,5 @@
 
 @section Scripts {
     <script src="~/js/confirmar-estado.js" asp-append-version="true"></script>
+    <script src="~/js/producto/index.js" asp-append-version="true"></script>
 }
