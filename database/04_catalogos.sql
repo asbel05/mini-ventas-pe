@@ -85,3 +85,13 @@ IF NOT EXISTS (SELECT 1 FROM despacho.ENVIO_ESTADO WHERE envio_estado_id = 2)
 IF NOT EXISTS (SELECT 1 FROM despacho.ENVIO_ESTADO WHERE envio_estado_id = 3)
     INSERT INTO despacho.ENVIO_ESTADO (envio_estado_id, codigo, nombre) VALUES (3, 'ENTREGADO', 'Entregado');
 GO
+
+-- Transportistas Iniciales (datos ficticios)
+IF NOT EXISTS (SELECT 1 FROM despacho.TRANSPORTISTA WHERE ruc = '20100000001')
+    INSERT INTO despacho.TRANSPORTISTA (ruc, razon_social, activo)
+    VALUES ('20100000001', N'TRANSPORTES LIMA EXPRESS S.A.C.', 1);
+
+IF NOT EXISTS (SELECT 1 FROM despacho.TRANSPORTISTA WHERE ruc = '20100000002')
+    INSERT INTO despacho.TRANSPORTISTA (ruc, razon_social, activo)
+    VALUES ('20100000002', N'LOGISTICA COSTA SUR E.I.R.L.', 1);
+GO

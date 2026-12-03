@@ -1,0 +1,452 @@
+USE MiniVentas;
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+CREATE OR ALTER PROCEDURE ventas.sp_ObtenerContextoPos
+    @tienda_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        tienda_id,
+        codigo,
+        nombre,
+        direccion,
+        telefono,
+        activo
+    FROM ventas.TIENDA
+    WHERE tienda_id = @tienda_id;
+
+    SELECT
+        serie_comprobante_id,
+        tipo,
+        serie,
+        ultimo_correlativo
+    FROM facturacion.SERIE_COMPROBANTE
+    WHERE tienda_id = @tienda_id
+      AND activo = 1
+    ORDER BY tipo ASC;
+
+    SELECT
+        medio_pago_id,
+        codigo,
+        nombre
+    FROM ventas.MEDIO_PAGO
+    WHERE activo = 1
+    ORDER BY medio_pago_id ASC;
+
+    SELECT
+        transportista_id,
+        ruc,
+        razon_social
+    FROM despacho.TRANSPORTISTA
+    WHERE activo = 1
+    ORDER BY razon_social ASC;
+
+    SELECT TOP 1
+        cliente_id,
+        tipo_documento,
+        numero_documento,
+        nombre
+    FROM ventas.CLIENTE
+    WHERE tipo_documento = '0'
+      AND numero_documento = '00000000';
+END
+GO
+
+CREATE OR ALTER PROCEDURE ventas.sp_ObtenerVentaPorId
+    @pedido_id INT,
+    @total_recibido DECIMAL(12,2) = NULL,
+    @vuelto DECIMAL(12,2) = 0,
+    @es_duplicado BIT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        p.pedido_id,
+        p.operacion_id,
+        p.registrado_en,
+        p.moneda,
+        p.subtotal,
+        p.igv,
+        p.total,
+        COALESCE(@total_recibido, p.total) AS total_recibido,
+        @vuelto AS vuelto,
+        @es_duplicado AS es_duplicado,
+        pe.codigo AS pedido_estado_codigo,
+        pe.nombre AS pedido_estado_nombre,
+        c.comprobante_id,
+        sc.tipo AS tipo_comprobante,
+        sc.serie,
+        c.correlativo,
+        ce.codigo AS comprobante_estado_codigo,
+        ce.nombre AS comprobante_estado_nombre,
+        c.emitido_en,
+        c.receptor_tipo_doc,
+        c.receptor_numero_doc,
+        c.receptor_nombre,
+        t.tienda_id,
+        t.codigo AS tienda_codigo,
+        t.nombre AS tienda_nombre,
+        t.direccion AS tienda_direccion,
+        t.telefono AS tienda_telefono,
+        v.vendedor_id,
+        v.codigo_vendedor,
+        u.nombre AS vendedor_nombre,
+        e.envio_id,
+        e.punto_partida,
+        e.punto_llegada,
+        e.fecha_programada,
+        e.modalidad,
+        ee.codigo AS envio_estado_codigo,
+        tr.razon_social AS transportista_razon_social
+    FROM ventas.PEDIDO p
+    INNER JOIN ventas.PEDIDO_ESTADO pe ON p.pedido_estado_id = pe.pedido_estado_id
+    INNER JOIN ventas.TIENDA t ON p.tienda_id = t.tienda_id
+    INNER JOIN ventas.VENDEDOR v ON p.vendedor_id = v.vendedor_id
+    INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
+    INNER JOIN facturacion.COMPROBANTE c ON c.pedido_id = p.pedido_id
+    INNER JOIN facturacion.SERIE_COMPROBANTE sc ON c.serie_comprobante_id = sc.serie_comprobante_id
+    INNER JOIN facturacion.COMPROBANTE_ESTADO ce ON c.comprobante_estado_id = ce.comprobante_estado_id
+    LEFT JOIN despacho.ENVIO e ON e.pedido_id = p.pedido_id
+    LEFT JOIN despacho.ENVIO_ESTADO ee ON e.envio_estado_id = ee.envio_estado_id
+    LEFT JOIN despacho.TRANSPORTISTA tr ON e.transportista_id = tr.transportista_id
+    WHERE p.pedido_id = @pedido_id;
+
+    SELECT
+        pd.pedido_detalle_id,
+        pd.producto_id,
+        pr.sku,
+        pd.descripcion,
+        pd.cantidad,
+        pd.precio_unitario,
+        CAST(ROUND(pd.cantidad * pd.precio_unitario, 2) AS DECIMAL(12,2)) AS importe
+    FROM ventas.PEDIDO_DETALLE pd
+    INNER JOIN ventas.PRODUCTO pr ON pd.producto_id = pr.producto_id
+    WHERE pd.pedido_id = @pedido_id
+    ORDER BY pd.pedido_detalle_id ASC;
+
+    SELECT
+        pg.pago_id,
+        pg.medio_pago_id,
+        mp.codigo AS medio_codigo,
+        mp.nombre AS medio_nombre,
+        pg.monto,
+        pg.referencia
+    FROM ventas.PAGO pg
+    INNER JOIN ventas.MEDIO_PAGO mp ON pg.medio_pago_id = mp.medio_pago_id
+    WHERE pg.pedido_id = @pedido_id
+    ORDER BY pg.pago_id ASC;
+END
+GO
+
+CREATE OR ALTER PROCEDURE ventas.sp_RegistrarVenta
+    @operacion_id UNIQUEIDENTIFIER,
+    @tienda_id INT,
+    @vendedor_id INT,
+    @cliente_id INT,
+    @tipo_comprobante VARCHAR(8),
+    @detalles ventas.TVP_PedidoDetalle READONLY,
+    @pagos ventas.TVP_Pago READONLY,
+    @con_envio BIT = 0,
+    @punto_llegada NVARCHAR(220) = NULL,
+    @modalidad VARCHAR(12) = NULL,
+    @transportista_id INT = NULL,
+    @fecha_programada DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @tipo_comprobante = UPPER(TRIM(@tipo_comprobante));
+    SET @punto_llegada = NULLIF(TRIM(@punto_llegada), N'');
+    SET @modalidad = UPPER(NULLIF(TRIM(@modalidad), ''));
+
+    IF @operacion_id IS NULL
+        THROW 50010, 'La operación requiere una clave de idempotencia válida.', 1;
+
+    IF @tipo_comprobante NOT IN ('BOLETA', 'FACTURA')
+        THROW 50010, 'El tipo de comprobante debe ser BOLETA o FACTURA.', 1;
+
+    BEGIN TRAN;
+
+    DECLARE @pedido_existente_id INT;
+    SELECT @pedido_existente_id = pedido_id
+    FROM ventas.PEDIDO WITH (UPDLOCK, HOLDLOCK)
+    WHERE operacion_id = @operacion_id;
+
+    IF @pedido_existente_id IS NOT NULL
+    BEGIN
+        COMMIT TRAN;
+        EXEC ventas.sp_ObtenerVentaPorId
+            @pedido_id = @pedido_existente_id,
+            @total_recibido = NULL,
+            @vuelto = 0,
+            @es_duplicado = 1;
+        RETURN;
+    END
+
+    DECLARE @tienda_direccion NVARCHAR(220);
+    SELECT @tienda_direccion = direccion
+    FROM ventas.TIENDA
+    WHERE tienda_id = @tienda_id
+      AND activo = 1;
+
+    IF @tienda_direccion IS NULL
+        THROW 50011, 'La tienda asignada no existe o se encuentra inactiva.', 1;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM ventas.VENDEDOR v
+        INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
+        WHERE v.vendedor_id = @vendedor_id
+          AND v.tienda_id = @tienda_id
+          AND u.activo = 1
+    )
+        THROW 50012, 'El vendedor no está activo o no pertenece a la tienda seleccionada.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM @detalles)
+        THROW 50013, 'El pedido debe contener al menos un producto.', 1;
+
+    IF EXISTS (SELECT 1 FROM @detalles WHERE cantidad <= 0)
+        THROW 50013, 'Todas las cantidades del pedido deben ser mayores a cero.', 1;
+
+    DECLARE @lineas TABLE (
+        producto_id INT NOT NULL PRIMARY KEY,
+        descripcion NVARCHAR(160) NOT NULL,
+        cantidad DECIMAL(12,3) NOT NULL,
+        precio_unitario DECIMAL(12,2) NOT NULL,
+        importe DECIMAL(12,2) NOT NULL
+    );
+
+    INSERT INTO @lineas (producto_id, descripcion, cantidad, precio_unitario, importe)
+    SELECT
+        d.producto_id,
+        p.nombre,
+        SUM(d.cantidad) AS cantidad,
+        p.precio_venta,
+        CAST(ROUND(SUM(d.cantidad) * p.precio_venta, 2) AS DECIMAL(12,2)) AS importe
+    FROM @detalles d
+    INNER JOIN ventas.PRODUCTO p ON d.producto_id = p.producto_id
+    WHERE p.activo = 1
+    GROUP BY d.producto_id, p.nombre, p.precio_venta;
+
+    DECLARE @productos_distintos_enviados INT = (SELECT COUNT(DISTINCT producto_id) FROM @detalles);
+    DECLARE @productos_validos INT = (SELECT COUNT(1) FROM @lineas);
+
+    IF @productos_validos <> @productos_distintos_enviados OR @productos_validos = 0
+        THROW 50014, 'Uno o más productos del pedido no existen o están inactivos.', 1;
+
+    DECLARE @total DECIMAL(12,2) = (SELECT SUM(importe) FROM @lineas);
+    DECLARE @subtotal DECIMAL(12,2) = CAST(ROUND(@total / 1.18, 2) AS DECIMAL(12,2));
+    DECLARE @igv DECIMAL(12,2) = @total - @subtotal;
+
+    IF @total IS NULL OR @total <= 0
+        THROW 50013, 'El total del pedido debe ser mayor a cero.', 1;
+
+    DECLARE @receptor_tipo_doc CHAR(1);
+    DECLARE @receptor_numero_doc VARCHAR(12);
+    DECLARE @receptor_nombre NVARCHAR(160);
+
+    SELECT
+        @receptor_tipo_doc = tipo_documento,
+        @receptor_numero_doc = numero_documento,
+        @receptor_nombre = nombre
+    FROM ventas.CLIENTE
+    WHERE cliente_id = @cliente_id;
+
+    IF @receptor_tipo_doc IS NULL
+        THROW 50015, 'El cliente seleccionado no existe.', 1;
+
+    IF @tipo_comprobante = 'FACTURA' AND @receptor_tipo_doc <> '6'
+        THROW 50016, 'La factura requiere un cliente con RUC.', 1;
+
+    IF @tipo_comprobante = 'BOLETA' AND @receptor_tipo_doc = '0' AND @total > 700.00
+        THROW 50017, 'Una boleta mayor a S/ 700.00 requiere identificar al cliente.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM @pagos)
+        THROW 50018, 'Debes registrar al menos un pago para finalizar la venta.', 1;
+
+    IF EXISTS (SELECT 1 FROM @pagos WHERE monto <= 0)
+        THROW 50018, 'Todos los montos de pago deben ser mayores a cero.', 1;
+
+    DECLARE @pagos_validados TABLE (
+        medio_pago_id TINYINT NOT NULL,
+        codigo VARCHAR(24) NOT NULL,
+        monto DECIMAL(12,2) NOT NULL,
+        referencia VARCHAR(100) NULL
+    );
+
+    INSERT INTO @pagos_validados (medio_pago_id, codigo, monto, referencia)
+    SELECT
+        pg.medio_pago_id,
+        mp.codigo,
+        pg.monto,
+        NULLIF(TRIM(pg.referencia), '')
+    FROM @pagos pg
+    INNER JOIN ventas.MEDIO_PAGO mp ON pg.medio_pago_id = mp.medio_pago_id
+    WHERE mp.activo = 1;
+
+    IF (SELECT COUNT(1) FROM @pagos_validados) <> (SELECT COUNT(1) FROM @pagos)
+        THROW 50019, 'Uno o más medios de pago no existen o están inactivos.', 1;
+
+    IF EXISTS (SELECT 1 FROM @pagos_validados WHERE codigo <> 'EFECTIVO' AND referencia IS NULL)
+        THROW 50020, 'Los pagos digitales requieren número de operación.', 1;
+
+    DECLARE @total_digital DECIMAL(12,2) = ISNULL((SELECT SUM(monto) FROM @pagos_validados WHERE codigo <> 'EFECTIVO'), 0);
+    DECLARE @total_efectivo DECIMAL(12,2) = ISNULL((SELECT SUM(monto) FROM @pagos_validados WHERE codigo = 'EFECTIVO'), 0);
+    DECLARE @total_recibido DECIMAL(12,2) = @total_digital + @total_efectivo;
+
+    IF @total_digital > @total
+        THROW 50021, 'Los pagos digitales no pueden superar el total del pedido.', 1;
+
+    IF @total_digital = @total AND @total_efectivo > 0
+        THROW 50021, 'El pedido ya está cubierto por los pagos digitales; quita el pago en efectivo.', 1;
+
+    IF @total_recibido < @total
+        THROW 50022, 'El monto pagado es insuficiente para cubrir el total del pedido.', 1;
+
+    DECLARE @vuelto DECIMAL(12,2) = @total_recibido - @total;
+    DECLARE @efectivo_neto DECIMAL(12,2) = @total - @total_digital;
+
+    IF @con_envio = 1
+    BEGIN
+        IF @punto_llegada IS NULL
+            THROW 50023, 'La dirección de entrega es obligatoria para registrar un envío.', 1;
+
+        IF @modalidad NOT IN ('PRIVADO', 'PUBLICO')
+            THROW 50024, 'La modalidad de envío debe ser PRIVADO o PUBLICO.', 1;
+
+        IF @modalidad = 'PRIVADO'
+        BEGIN
+            SET @transportista_id = NULL;
+        END
+        ELSE
+        BEGIN
+            IF @transportista_id IS NULL
+               OR NOT EXISTS (SELECT 1 FROM despacho.TRANSPORTISTA WHERE transportista_id = @transportista_id AND activo = 1)
+                THROW 50025, 'Selecciona un transportista activo para envío público.', 1;
+        END
+    END
+
+    DECLARE @serie_comprobante_id INT;
+    DECLARE @nuevo_correlativo INT;
+
+    SELECT
+        @serie_comprobante_id = serie_comprobante_id,
+        @nuevo_correlativo = ultimo_correlativo + 1
+    FROM facturacion.SERIE_COMPROBANTE WITH (UPDLOCK, HOLDLOCK)
+    WHERE tienda_id = @tienda_id
+      AND tipo = @tipo_comprobante
+      AND activo = 1;
+
+    IF @serie_comprobante_id IS NULL
+        THROW 50026, 'La tienda no tiene una serie activa configurada para este tipo de comprobante.', 1;
+
+    UPDATE facturacion.SERIE_COMPROBANTE
+    SET ultimo_correlativo = @nuevo_correlativo
+    WHERE serie_comprobante_id = @serie_comprobante_id;
+
+    INSERT INTO ventas.PEDIDO (
+        tienda_id,
+        cliente_id,
+        vendedor_id,
+        moneda,
+        subtotal,
+        igv,
+        total,
+        pedido_estado_id,
+        operacion_id
+    )
+    VALUES (
+        @tienda_id,
+        @cliente_id,
+        @vendedor_id,
+        'PEN',
+        @subtotal,
+        @igv,
+        @total,
+        1,
+        @operacion_id
+    );
+
+    DECLARE @nuevo_pedido_id INT = CAST(SCOPE_IDENTITY() AS INT);
+
+    INSERT INTO ventas.PEDIDO_DETALLE (pedido_id, producto_id, descripcion, cantidad, precio_unitario)
+    SELECT @nuevo_pedido_id, producto_id, descripcion, cantidad, precio_unitario
+    FROM @lineas;
+
+    INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, pago_estado_id, referencia)
+    SELECT @nuevo_pedido_id, medio_pago_id, monto, 2, referencia
+    FROM @pagos_validados
+    WHERE codigo <> 'EFECTIVO';
+
+    IF @efectivo_neto > 0
+    BEGIN
+        DECLARE @medio_efectivo_id TINYINT = (
+            SELECT TOP 1 medio_pago_id
+            FROM @pagos_validados
+            WHERE codigo = 'EFECTIVO'
+        );
+
+        INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, pago_estado_id, referencia)
+        VALUES (@nuevo_pedido_id, @medio_efectivo_id, @efectivo_neto, 2, NULL);
+    END
+
+    INSERT INTO facturacion.COMPROBANTE (
+        pedido_id,
+        serie_comprobante_id,
+        correlativo,
+        receptor_tipo_doc,
+        receptor_numero_doc,
+        receptor_nombre,
+        emitido_en,
+        comprobante_estado_id
+    )
+    VALUES (
+        @nuevo_pedido_id,
+        @serie_comprobante_id,
+        @nuevo_correlativo,
+        @receptor_tipo_doc,
+        @receptor_numero_doc,
+        @receptor_nombre,
+        NULL,
+        1
+    );
+
+    IF @con_envio = 1
+    BEGIN
+        INSERT INTO despacho.ENVIO (
+            pedido_id,
+            punto_partida,
+            punto_llegada,
+            fecha_programada,
+            modalidad,
+            envio_estado_id,
+            transportista_id
+        )
+        VALUES (
+            @nuevo_pedido_id,
+            @tienda_direccion,
+            @punto_llegada,
+            @fecha_programada,
+            @modalidad,
+            1,
+            @transportista_id
+        );
+    END
+
+    COMMIT TRAN;
+
+    EXEC ventas.sp_ObtenerVentaPorId
+        @pedido_id = @nuevo_pedido_id,
+        @total_recibido = @total_recibido,
+        @vuelto = @vuelto,
+        @es_duplicado = 0;
+END
+GO
