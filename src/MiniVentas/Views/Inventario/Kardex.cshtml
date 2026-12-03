@@ -1,0 +1,183 @@
+@model MiniVentas.ViewModels.Inventario.KardexIndexViewModel
+@{
+    ViewData["Title"] = "Kardex de Inventario";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Kardex de Inventario</h3>
+        @if (!string.IsNullOrWhiteSpace(Model.ProductoEtiqueta))
+        {
+            <div class="small text-muted">
+                Producto filtrado: <strong class="text-dark">@Model.ProductoEtiqueta</strong>
+            </div>
+        }
+    </div>
+    @if (Model.ProductoId.HasValue)
+    {
+        <a asp-action="Kardex" asp-route-tiendaId="@(Model.EsAdmin ? Model.TiendaId : null)" class="btn btn-secondary">
+            Ver todos los productos
+        </a>
+    }
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Kardex" class="row g-3 align-items-end">
+            @if (Model.ProductoId.HasValue)
+            {
+                <input type="hidden" name="productoId" value="@Model.ProductoId" />
+            }
+
+            <div class="col-12 col-md-6 @(Model.EsAdmin ? "col-lg-3" : "col-lg-4")">
+                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar SKU, producto o referencia</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input asp-for="Busqueda" class="form-control" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="FechaDesde" class="form-label small fw-semibold text-muted">Desde</label>
+                <input asp-for="FechaDesde" type="date" class="form-control" />
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="FechaHasta" class="form-label small fw-semibold text-muted">Hasta</label>
+                <input asp-for="FechaHasta" type="date" class="form-control" />
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+                <label asp-for="TipoMovimientoId" class="form-label small fw-semibold text-muted">Tipo</label>
+                <select asp-for="TipoMovimientoId" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var tipo in Model.TiposMovimiento)
+                    {
+                        <option value="@tipo.TipoMovimientoId">@tipo.Nombre</option>
+                    }
+                </select>
+            </div>
+
+            @if (Model.EsAdmin)
+            {
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label asp-for="TiendaId" class="form-label small fw-semibold text-muted">Tienda</label>
+                    <select asp-for="TiendaId" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach (var tienda in Model.Tiendas)
+                        {
+                            <option value="@tienda.TiendaId">@tienda.Codigo · @tienda.Nombre</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
+                @if (Model.TieneFiltrosActivos)
+                {
+                    <a asp-action="Kardex" class="btn btn-secondary" title="Limpiar filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Movimientos.Count > 0)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
+        <span>Mostrando <strong class="text-dark">@Model.Movimientos.Count</strong> movimiento(s) recientes</span>
+    </div>
+}
+
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th class="ps-4">Fecha</th>
+                @if (Model.EsAdmin)
+                {
+                    <th>Tienda</th>
+                }
+                <th>Producto</th>
+                <th class="text-center">Tipo</th>
+                <th class="text-end">Movimiento</th>
+                <th class="text-end">Saldo</th>
+                <th>Referencia / Observación</th>
+                <th class="pe-4">Usuario</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Movimientos.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(Model.EsAdmin ? 8 : 7)" class="text-center py-5 text-muted">
+                        <i class="bi bi-arrow-left-right fs-2 d-block mb-2"></i>
+                        No se encontraron movimientos de inventario con los criterios seleccionados.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var mov in Model.Movimientos)
+                {
+                    <tr>
+                        <td class="ps-4 text-nowrap">
+                            <div class="mv-tabular">@mov.FechaHoraPeru.ToString("dd/MM/yyyy")</div>
+                            <small class="text-muted mv-tabular">@mov.FechaHoraPeru.ToString("HH:mm")</small>
+                        </td>
+                        @if (Model.EsAdmin)
+                        {
+                            <td class="text-nowrap">
+                                <div class="fw-medium">@mov.TiendaCodigo</div>
+                                <small class="text-muted">@mov.TiendaNombre</small>
+                            </td>
+                        }
+                        <td>
+                            <div class="fw-medium">@mov.ProductoNombre</div>
+                            <small class="text-muted">@mov.Sku · @mov.UnidadMedida</small>
+                        </td>
+                        <td class="text-center text-nowrap">
+                            @if (mov.Signo > 0)
+                            {
+                                <span class="badge bg-success">@mov.TipoNombre</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">@mov.TipoNombre</span>
+                            }
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap mv-tabular">
+                            @(mov.CantidadDelta > 0 ? "+" : "")@mov.CantidadDelta.ToString("0.###")
+                        </td>
+                        <td class="text-end text-nowrap mv-tabular">
+                            <span class="text-muted">@mov.StockAnterior.ToString("0.###") →</span>
+                            <strong>@mov.StockPosterior.ToString("0.###")</strong>
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(mov.PedidoCodigo))
+                            {
+                                <div class="fw-semibold small">@mov.PedidoCodigo</div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(mov.Referencia))
+                            {
+                                <div class="fw-medium small">@mov.Referencia</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(mov.Observacion))
+                            {
+                                <small class="text-muted">@mov.Observacion</small>
+                            }
+                            else if (string.IsNullOrWhiteSpace(mov.PedidoCodigo) && string.IsNullOrWhiteSpace(mov.Referencia))
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td class="pe-4 text-nowrap small">@mov.UsuarioNombre</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

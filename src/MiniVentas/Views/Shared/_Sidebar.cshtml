@@ -66,13 +66,13 @@
                         </a>
                     </li>
                     <li>
-                        <a class="submenu-link @(controllerActual == "Inventario" && actionActual == "Index" ? "active" : "")" href="javascript:void(0);">
+                        <a class="submenu-link @(controllerActual == "Inventario" && actionActual == "Index" ? "active" : "")" asp-controller="Inventario" asp-action="Index">
                             <i class="bi bi-layers"></i>
                             <span>Stock por Tienda</span>
                         </a>
                     </li>
                     <li>
-                        <a class="submenu-link @(controllerActual == "Inventario" && actionActual == "Kardex" ? "active" : "")" href="javascript:void(0);">
+                        <a class="submenu-link @(controllerActual == "Inventario" && actionActual == "Kardex" ? "active" : "")" asp-controller="Inventario" asp-action="Kardex">
                             <i class="bi bi-arrow-left-right"></i>
                             <span>Kardex</span>
                         </a>

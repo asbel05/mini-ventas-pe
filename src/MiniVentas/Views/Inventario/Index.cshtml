@@ -1,0 +1,312 @@
+@using System.Globalization
+@model MiniVentas.ViewModels.Inventario.InventarioIndexViewModel
+@{
+    ViewData["Title"] = "Stock por Tienda";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Stock por Tienda</h3>
+        @if (Model.TiendaSeleccionada != null)
+        {
+            <div class="small text-muted">
+                @Model.TiendaSeleccionada.Codigo · @Model.TiendaSeleccionada.Nombre
+            </div>
+        }
+    </div>
+</div>
+
+@if (!Model.TiendaId.HasValue)
+{
+    <div class="card">
+        <div class="card-body p-5 text-center text-muted">
+            <i class="bi bi-shop-window fs-1 d-block mb-2"></i>
+            No tienes una tienda activa asignada para consultar el inventario.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                @if (Model.EsAdmin)
+                {
+                    <div class="col-12 col-md-4 col-lg-2">
+                        <label asp-for="TiendaId" class="form-label small fw-semibold text-muted">Tienda</label>
+                        <select asp-for="TiendaId" class="form-select">
+                            @foreach (var tienda in Model.Tiendas)
+                            {
+                                <option value="@tienda.TiendaId">@tienda.Codigo · @tienda.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <div class="col-12 @(Model.EsAdmin ? "col-md-8 col-lg-4" : "col-md-6 col-lg-4")">
+                    <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar SKU, cód. barras, nombre o marca</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                        <input asp-for="Busqueda" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label asp-for="CategoriaId" class="form-label small fw-semibold text-muted">Categoría</label>
+                    <select asp-for="CategoriaId" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach (var cat in Model.Categorias)
+                        {
+                            <option value="@cat.CategoriaId">@cat.Nombre</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label asp-for="EstadoStock" class="form-label small fw-semibold text-muted">Disponibilidad</label>
+                    <select asp-for="EstadoStock" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="AGOTADO">Agotado</option>
+                        <option value="BAJO">Stock bajo</option>
+                        <option value="DISPONIBLE">Disponible</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
+                    @if (Model.TieneFiltrosActivos)
+                    {
+                        <a asp-action="Index" asp-route-tiendaId="@(Model.EsAdmin ? Model.TiendaId : null)" class="btn btn-secondary" title="Limpiar filtros">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.TotalItems > 0)
+    {
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
+            <span>Mostrando <strong class="text-dark">@Model.TotalItems</strong> producto(s) con control de stock</span>
+            <span>
+                Agotados: <strong class="text-dark">@Model.TotalAgotados</strong>
+                · Bajo mínimo: <strong class="text-dark">@Model.TotalBajoMinimo</strong>
+            </span>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">SKU / Cód. Barras</th>
+                    <th>Producto</th>
+                    <th class="text-center">Unidad</th>
+                    <th class="text-end">Stock Actual</th>
+                    <th class="text-end">Mínimo</th>
+                    <th class="text-center">Estado</th>
+                    <th class="text-end pe-4">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-layers fs-2 d-block mb-2"></i>
+                            No se encontraron productos con los filtros seleccionados.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td class="ps-4 text-nowrap">
+                                <div class="fw-semibold">@item.Sku</div>
+                                @if (!string.IsNullOrWhiteSpace(item.CodigoBarras))
+                                {
+                                    <small class="text-muted mv-tabular">@item.CodigoBarras</small>
+                                }
+                            </td>
+                            <td>
+                                <div class="fw-medium">@item.Nombre</div>
+                                <small class="text-muted">
+                                    @(string.Join(" · ", new[] { item.Marca, item.CategoriaNombre }.Where(x => !string.IsNullOrWhiteSpace(x))))
+                                </small>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <span class="badge bg-secondary">@item.UnidadMedida</span>
+                            </td>
+                            <td class="text-end fw-semibold text-nowrap mv-tabular">
+                                @item.StockActual.ToString("0.###")
+                            </td>
+                            <td class="text-end text-muted text-nowrap mv-tabular">
+                                @item.StockMinimo.ToString("0.###")
+                            </td>
+                            <td class="text-center text-nowrap">
+                                @if (item.EstadoStockCodigo == "AGOTADO")
+                                {
+                                    <span class="badge bg-danger badge-estado">Agotado</span>
+                                }
+                                else if (item.EstadoStockCodigo == "BAJO")
+                                {
+                                    <span class="badge bg-warning badge-estado">Stock bajo</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success badge-estado">Disponible</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4 text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    @if (Model.EsAdmin)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary btn-movimiento-stock"
+                                                title="Registrar ingreso o ajuste"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalMovimientoStock"
+                                                data-producto-id="@item.ProductoId"
+                                                data-sku="@item.Sku"
+                                                data-nombre="@item.Nombre"
+                                                data-unidad="@item.UnidadMedida"
+                                                data-stock="@item.StockActual.ToString("0.###", CultureInfo.InvariantCulture)">
+                                            <i class="bi bi-plus-slash-minus"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-secondary btn-stock-minimo"
+                                                title="Configurar stock mínimo"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalStockMinimo"
+                                                data-producto-id="@item.ProductoId"
+                                                data-sku="@item.Sku"
+                                                data-nombre="@item.Nombre"
+                                                data-minimo="@item.StockMinimo.ToString("0.###", CultureInfo.InvariantCulture)">
+                                            <i class="bi bi-sliders"></i>
+                                        </button>
+                                    }
+                                    <a asp-action="Kardex"
+                                       asp-route-tiendaId="@(Model.EsAdmin ? item.TiendaId : null)"
+                                       asp-route-productoId="@item.ProductoId"
+                                       class="btn btn-sm btn-secondary"
+                                       title="Ver Kardex del producto">
+                                        <i class="bi bi-arrow-left-right"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (Model.EsAdmin && Model.TiendaId.HasValue)
+{
+    <div class="modal fade" id="modalMovimientoStock" tabindex="-1" aria-labelledby="modalMovimientoStockLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="RegistrarMovimiento" method="post">
+                    <input type="hidden" name="tiendaId" value="@Model.TiendaId" />
+                    <input type="hidden" name="productoId" id="movProductoId" />
+                    <input type="hidden" name="busqueda" value="@Model.Busqueda" />
+                    <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
+                    <input type="hidden" name="estadoStock" value="@Model.EstadoStock" />
+
+                    <div class="modal-header border-bottom">
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="modalMovimientoStockLabel">Registrar Movimiento</h5>
+                            <small class="text-muted" id="movProductoSubtitulo"></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mv-inset mb-3">
+                            <div class="d-flex justify-content-between small mv-tabular">
+                                <span class="text-muted">Stock actual en tienda</span>
+                                <strong id="movStockActualTexto">0</strong>
+                            </div>
+                            <div class="d-flex justify-content-between small mv-tabular mt-1">
+                                <span class="text-muted">Stock resultante estimado</span>
+                                <strong id="movStockResultanteTexto">0</strong>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="movTipoId" class="form-label">Tipo de movimiento</label>
+                            <select id="movTipoId" name="tipoMovimientoId" class="form-select" required>
+                                @foreach (var tipo in Model.TiposMovimientoManuales)
+                                {
+                                    <option value="@tipo.TipoMovimientoId" data-signo="@tipo.Signo">
+                                        @(tipo.Signo > 0 ? "(+)" : "(-)") @tipo.Nombre
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="movCantidad" class="form-label">Cantidad</label>
+                            <input type="number" id="movCantidad" name="cantidad" class="form-control" step="0.001" min="0.001" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="movReferencia" class="form-label">Referencia / Documento (opcional)</label>
+                            <input type="text" id="movReferencia" name="referencia" class="form-control text-uppercase" maxlength="60" />
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="movObservacion" class="form-label">Observación (opcional)</label>
+                            <input type="text" id="movObservacion" name="observacion" class="form-control" maxlength="200" />
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary px-4">Registrar Movimiento</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalStockMinimo" tabindex="-1" aria-labelledby="modalStockMinimoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="ActualizarStockMinimo" method="post">
+                    <input type="hidden" name="tiendaId" value="@Model.TiendaId" />
+                    <input type="hidden" name="productoId" id="minProductoId" />
+                    <input type="hidden" name="busqueda" value="@Model.Busqueda" />
+                    <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
+                    <input type="hidden" name="estadoStock" value="@Model.EstadoStock" />
+
+                    <div class="modal-header border-bottom">
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="modalStockMinimoLabel">Stock Mínimo</h5>
+                            <small class="text-muted" id="minProductoSubtitulo"></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <label for="minValor" class="form-label">Umbral de alerta por stock bajo</label>
+                        <input type="number" id="minValor" name="stockMinimo" class="form-control" step="0.001" min="0" required />
+                        <div class="form-text">Cuando el stock actual sea menor o igual a este valor, se mostrará como "Stock bajo".</div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary px-4">Guardar Mínimo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.EsAdmin && Model.TiendaId.HasValue)
+    {
+        <script src="~/js/inventario/index.js" asp-append-version="true"></script>
+    }
+}
