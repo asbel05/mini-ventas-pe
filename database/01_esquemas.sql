@@ -19,3 +19,6 @@ GO
 IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'despacho')
     EXEC('CREATE SCHEMA despacho AUTHORIZATION dbo;');
 GO
+IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'inventario')
+    EXEC('CREATE SCHEMA inventario AUTHORIZATION dbo;');
+GO

@@ -118,3 +118,23 @@ IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'ACCESORIOS')
 IF NOT EXISTS (SELECT 1 FROM ventas.CATEGORIA WHERE codigo = 'SERVICIOS')
     INSERT INTO ventas.CATEGORIA (codigo, nombre, activo) VALUES ('SERVICIOS', N'Servicios y Entregas', 1);
 GO
+
+-- Tipos de Movimiento de Inventario
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 1)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (1, 'INGRESO_INICIAL', N'Ingreso inicial', 1);
+
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 2)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (2, 'INGRESO_COMPRA', N'Ingreso por compra', 1);
+
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 3)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (3, 'SALIDA_VENTA', N'Salida por venta POS', -1);
+
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 4)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (4, 'AJUSTE_POSITIVO', N'Ajuste positivo', 1);
+
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 5)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (5, 'AJUSTE_NEGATIVO', N'Ajuste negativo', -1);
+
+IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 6)
+    INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (6, 'DEVOLUCION_ANULACION', N'Reingreso por anulación', 1);
+GO
