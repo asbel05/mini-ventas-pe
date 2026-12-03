@@ -52,16 +52,30 @@
                     <hr class="my-4" />
                     <h6 class="fw-bold mb-3">Perfil de Ventas</h6>
 
+                    <div class="mb-3">
+                        <label asp-for="TiendaId" class="form-label fw-semibold"></label>
+                        <select asp-for="TiendaId" class="form-select">
+                            <option value="">-- Sin asignar (solo Administrador sin ventas) --</option>
+                            @foreach (var tienda in Model.TiendasDisponibles)
+                            {
+                                <option value="@tienda.TiendaId">
+                                    @tienda.Codigo · @tienda.Nombre@(!tienda.Activo ? " (Inactiva)" : "")
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="TiendaId" class="text-danger small"></span>
+                    </div>
+
                     <div class="row g-3 mb-4">
                         <div class="col-md-5">
                             <label asp-for="CodigoVendedor" class="form-label fw-semibold"></label>
-                            <input asp-for="CodigoVendedor" class="form-control text-uppercase" maxlength="24" />
+                            <input asp-for="CodigoVendedor" class="form-control text-uppercase" maxlength="24" placeholder="VEN-01" />
                             <span asp-validation-for="CodigoVendedor" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-7">
                             <label asp-for="ZonaVentas" class="form-label fw-semibold"></label>
-                            <input asp-for="ZonaVentas" class="form-control text-uppercase" maxlength="80" />
+                            <input asp-for="ZonaVentas" class="form-control text-uppercase" maxlength="80" placeholder="CAJA 01" />
                             <span asp-validation-for="ZonaVentas" class="text-danger small"></span>
                         </div>
                     </div>

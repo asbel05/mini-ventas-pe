@@ -6,7 +6,9 @@ namespace MiniVentas.ViewModels.Usuarios
     {
         public string? Busqueda { get; set; }
         public byte? RolId { get; set; }
+        public int? TiendaId { get; set; }
         public bool? SoloActivos { get; set; }
+        public List<Tienda> Tiendas { get; set; } = [];
         public List<Usuario> Usuarios { get; set; } = [];
     }
 }

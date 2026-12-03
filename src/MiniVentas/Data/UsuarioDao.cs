@@ -39,20 +39,30 @@ namespace MiniVentas.Data
                 RolId = (byte)dr["rol_id"],
                 RolCodigo = (string)dr["rol_codigo"],
                 RolNombre = (string)dr["rol_nombre"],
-                VendedorId = dr["vendedor_id"] != DBNull.Value ? (int)dr["vendedor_id"] : null
+                VendedorId = dr["vendedor_id"] != DBNull.Value ? (int)dr["vendedor_id"] : null,
+                TiendaId = dr["tienda_id"] != DBNull.Value ? (int)dr["tienda_id"] : null,
+                TiendaCodigo = dr["tienda_codigo"] != DBNull.Value ? (string)dr["tienda_codigo"] : null,
+                TiendaNombre = dr["tienda_nombre"] != DBNull.Value ? (string)dr["tienda_nombre"] : null,
+                TiendaDireccion = dr["tienda_direccion"] != DBNull.Value ? (string)dr["tienda_direccion"] : null,
+                TiendaActiva = dr["tienda_activo"] != DBNull.Value ? (bool)dr["tienda_activo"] : null
             };
         }
 
-        public async Task<List<Usuario>> Listar(string? busqueda = null, byte? rolId = null, bool? soloActivos = null)
+        public async Task<List<Usuario>> Listar(string? busqueda = null, byte? rolId = null, int? tiendaId = null, bool? soloActivos = null)
         {
             var lista = new List<Usuario>();
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("seguridad.sp_ListarUsuarios", connection);
 
             command.CommandType = CommandType.StoredProcedure;
-            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 120).Value =string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda.Trim();
-            command.Parameters.Add("@rol_id", SqlDbType.TinyInt).Value =rolId.HasValue ? rolId.Value : DBNull.Value;
-            command.Parameters.Add("@solo_activos", SqlDbType.Bit).Value =soloActivos.HasValue ? soloActivos.Value : DBNull.Value;
+            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 120).Value =
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda.Trim();
+            command.Parameters.Add("@rol_id", SqlDbType.TinyInt).Value =
+                rolId.HasValue ? rolId.Value : DBNull.Value;
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value =
+                tiendaId.HasValue ? tiendaId.Value : DBNull.Value;
+            command.Parameters.Add("@solo_activos", SqlDbType.Bit).Value =
+                soloActivos.HasValue ? soloActivos.Value : DBNull.Value;
 
             await connection.OpenAsync();
 
@@ -71,7 +81,11 @@ namespace MiniVentas.Data
                     RolNombre = (string)dr["rol_nombre"],
                     VendedorId = dr["vendedor_id"] != DBNull.Value ? (int)dr["vendedor_id"] : null,
                     CodigoVendedor = dr["codigo_vendedor"] != DBNull.Value ? (string)dr["codigo_vendedor"] : null,
-                    ZonaVentas = dr["zona_ventas"] != DBNull.Value ? (string)dr["zona_ventas"] : null
+                    ZonaVentas = dr["zona_ventas"] != DBNull.Value ? (string)dr["zona_ventas"] : null,
+                    TiendaId = dr["tienda_id"] != DBNull.Value ? (int)dr["tienda_id"] : null,
+                    TiendaCodigo = dr["tienda_codigo"] != DBNull.Value ? (string)dr["tienda_codigo"] : null,
+                    TiendaNombre = dr["tienda_nombre"] != DBNull.Value ? (string)dr["tienda_nombre"] : null,
+                    TiendaActiva = dr["tienda_activo"] != DBNull.Value ? (bool)dr["tienda_activo"] : null
                 });
             }
             return lista;
@@ -102,7 +116,12 @@ namespace MiniVentas.Data
                 RolNombre = (string)dr["rol_nombre"],
                 VendedorId = dr["vendedor_id"] != DBNull.Value ? (int)dr["vendedor_id"] : null,
                 CodigoVendedor = dr["codigo_vendedor"] != DBNull.Value ? (string)dr["codigo_vendedor"] : null,
-                ZonaVentas = dr["zona_ventas"] != DBNull.Value ? (string)dr["zona_ventas"] : null
+                ZonaVentas = dr["zona_ventas"] != DBNull.Value ? (string)dr["zona_ventas"] : null,
+                TiendaId = dr["tienda_id"] != DBNull.Value ? (int)dr["tienda_id"] : null,
+                TiendaCodigo = dr["tienda_codigo"] != DBNull.Value ? (string)dr["tienda_codigo"] : null,
+                TiendaNombre = dr["tienda_nombre"] != DBNull.Value ? (string)dr["tienda_nombre"] : null,
+                TiendaDireccion = dr["tienda_direccion"] != DBNull.Value ? (string)dr["tienda_direccion"] : null,
+                TiendaActiva = dr["tienda_activo"] != DBNull.Value ? (bool)dr["tienda_activo"] : null
             };
         }
 
@@ -117,10 +136,12 @@ namespace MiniVentas.Data
             command.Parameters.Add("@rol_id", SqlDbType.TinyInt).Value = usuario.RolId;
             command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = usuario.Nombre.Trim();
             command.Parameters.Add("@activo", SqlDbType.Bit).Value = usuario.Activo;
-            command.Parameters.Add("@codigo_vendedor", SqlDbType.VarChar, 24).Value = 
+            command.Parameters.Add("@codigo_vendedor", SqlDbType.VarChar, 24).Value =
                 string.IsNullOrWhiteSpace(usuario.CodigoVendedor) ? DBNull.Value : usuario.CodigoVendedor.Trim();
-            command.Parameters.Add("@zona_ventas", SqlDbType.NVarChar, 80).Value = 
+            command.Parameters.Add("@zona_ventas", SqlDbType.NVarChar, 80).Value =
                 string.IsNullOrWhiteSpace(usuario.ZonaVentas) ? DBNull.Value : usuario.ZonaVentas.Trim();
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value =
+                usuario.TiendaId.HasValue ? usuario.TiendaId.Value : DBNull.Value;
 
             await connection.OpenAsync();
 
@@ -134,6 +155,10 @@ namespace MiniVentas.Data
                 if (ex.Message.Contains("UQ_VENDEDOR_codigo", StringComparison.OrdinalIgnoreCase))
                     return ResultadoOperacionUsuario.CodigoVendedorDuplicado;
                 return ResultadoOperacionUsuario.UsuarioDuplicado;
+            }
+            catch (SqlException ex) when (ex.Number == 50004)
+            {
+                return ResultadoOperacionUsuario.TiendaInvalida;
             }
         }
 
@@ -154,6 +179,8 @@ namespace MiniVentas.Data
                 string.IsNullOrWhiteSpace(usuario.CodigoVendedor) ? DBNull.Value : usuario.CodigoVendedor.Trim();
             command.Parameters.Add("@zona_ventas", SqlDbType.NVarChar, 80).Value =
                 string.IsNullOrWhiteSpace(usuario.ZonaVentas) ? DBNull.Value : usuario.ZonaVentas.Trim();
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value =
+                usuario.TiendaId.HasValue ? usuario.TiendaId.Value : DBNull.Value;
 
             await connection.OpenAsync();
 
@@ -168,6 +195,10 @@ namespace MiniVentas.Data
                 if (ex.Message.Contains("UQ_VENDEDOR_codigo", StringComparison.OrdinalIgnoreCase))
                     return ResultadoOperacionUsuario.CodigoVendedorDuplicado;
                 return ResultadoOperacionUsuario.UsuarioDuplicado;
+            }
+            catch (SqlException ex) when (ex.Number == 50004)
+            {
+                return ResultadoOperacionUsuario.TiendaInvalida;
             }
         }
 

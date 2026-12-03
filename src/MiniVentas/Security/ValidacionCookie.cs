@@ -33,9 +33,14 @@ namespace MiniVentas.Security
             }
 
             if (principal?.FindFirstValue(ClaimTypes.Name) == usuario.NombreUsuario &&
-                principal?.FindFirstValue("NombreCompleto") == usuario.Nombre &&
+                principal?.FindFirstValue(SesionUsuario.ClaimNombreCompleto) == usuario.Nombre &&
                 principal?.FindFirstValue(ClaimTypes.Role) == usuario.RolCodigo &&
-                principal?.FindFirstValue("VendedorId") == usuario.VendedorId?.ToString())
+                principal?.FindFirstValue(SesionUsuario.ClaimVendedorId) == usuario.VendedorId?.ToString() &&
+                principal?.FindFirstValue(SesionUsuario.ClaimTiendaId) == usuario.TiendaId?.ToString() &&
+                principal?.FindFirstValue(SesionUsuario.ClaimTiendaCodigo) == usuario.TiendaCodigo &&
+                principal?.FindFirstValue(SesionUsuario.ClaimTiendaNombre) == usuario.TiendaNombre &&
+                principal?.FindFirstValue(SesionUsuario.ClaimTiendaDireccion) == usuario.TiendaDireccion &&
+                principal?.FindFirstValue(SesionUsuario.ClaimTiendaActiva) == usuario.TiendaActiva?.ToString())
             {
                 return;
             }
@@ -45,4 +50,3 @@ namespace MiniVentas.Security
         }
     }
 }
-

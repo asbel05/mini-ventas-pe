@@ -33,13 +33,13 @@
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
             <div class="col-md-4">
-                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar por Usuario, Nombre o Cód. Vendedor</label>
+                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar por Usuario, Nombre, Cód. o Tienda</label>
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
                     <input asp-for="Busqueda" class="form-control" />
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label asp-for="RolId" class="form-label small fw-semibold text-muted">Rol</label>
                 <select asp-for="RolId" class="form-select">
                     <option value="">Todos</option>
@@ -47,7 +47,17 @@
                     <option value="2">Vendedor</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
+                <label asp-for="TiendaId" class="form-label small fw-semibold text-muted">Tienda</label>
+                <select asp-for="TiendaId" class="form-select">
+                    <option value="">Todas</option>
+                    @foreach (var tienda in Model.Tiendas)
+                    {
+                        <option value="@tienda.TiendaId">@tienda.Codigo · @tienda.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label asp-for="SoloActivos" class="form-label small fw-semibold text-muted">Estado</label>
                 <select asp-for="SoloActivos" class="form-select">
                     <option value="">Todos</option>
@@ -57,7 +67,7 @@
             </div>
             <div class="col-md-2 d-flex gap-2">
                 <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
-                @if (!string.IsNullOrEmpty(Model.Busqueda) || Model.RolId.HasValue || Model.SoloActivos.HasValue)
+                @if (!string.IsNullOrEmpty(Model.Busqueda) || Model.RolId.HasValue || Model.TiendaId.HasValue || Model.SoloActivos.HasValue)
                 {
                     <a asp-action="Index" class="btn btn-secondary" title="Limpiar filtros">
                         <i class="bi bi-x-lg"></i>
@@ -76,8 +86,9 @@
                     <th class="ps-4">Usuario</th>
                     <th>Nombre Completo</th>
                     <th>Rol</th>
+                    <th>Tienda</th>
                     <th>Cód. Vendedor</th>
-                    <th>Zona de Ventas</th>
+                    <th>Caja / Zona</th>
                     <th class="text-center">Estado</th>
                     <th class="text-end pe-4">Acciones</th>
                 </tr>
@@ -86,7 +97,7 @@
                 @if (Model.Usuarios.Count == 0)
                 {
                     <tr>
-                        <td colspan="7" class="text-center py-5 text-muted">
+                        <td colspan="8" class="text-center py-5 text-muted">
                             <i class="bi bi-people fs-2 d-block mb-2"></i>
                             No se encontraron usuarios con los criterios seleccionados.
                         </td>
@@ -107,6 +118,20 @@
                                 else
                                 {
                                     <span class="badge bg-primary">VENDEDOR</span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.TiendaId.HasValue)
+                                {
+                                    <span>@item.TiendaCodigo · @item.TiendaNombre</span>
+                                    @if (item.TiendaActiva == false)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">Inactiva</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
                                 }
                             </td>
                             <td>@(item.CodigoVendedor ?? "-")</td>
@@ -181,6 +206,7 @@
                     <input type="hidden" name="activo" id="inputEstadoActivo" />
                     <input type="hidden" name="busqueda" value="@Model.Busqueda" />
                     <input type="hidden" name="rolId" value="@Model.RolId" />
+                    <input type="hidden" name="tiendaId" value="@Model.TiendaId" />
                     <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
                     <button type="submit" class="btn" id="btnConfirmarEstado">Confirmar</button>
                 </form>

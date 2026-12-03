@@ -1,4 +1,9 @@
-﻿<!DOCTYPE html>
+﻿@using MiniVentas.Security
+@{
+    var tiendaSesion = SesionUsuario.ObtenerTiendaEtiqueta(User);
+    var tiendaActiva = SesionUsuario.TieneTiendaActiva(User);
+}
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8" />
@@ -12,12 +17,23 @@
 <body>
     <!-- Top Header -->
     <header class="top-navbar">
-        <div class="d-flex align-items-center">
+        <div class="d-flex align-items-center gap-3">
             <button class="hamburger-btn" id="btnHamburger" aria-label="Abrir menú" aria-expanded="false">
                 <span class="hamburger-line"></span>
                 <span class="hamburger-line"></span>
                 <span class="hamburger-line"></span>
             </button>
+            @if (!string.IsNullOrWhiteSpace(tiendaSesion))
+            {
+                <div class="d-none d-md-flex align-items-center gap-2 small text-muted">
+                    <i class="bi bi-shop-window text-primary"></i>
+                    <span class="fw-semibold text-dark">@tiendaSesion</span>
+                    @if (!tiendaActiva)
+                    {
+                        <span class="badge bg-warning text-dark">Inactiva</span>
+                    }
+                </div>
+            }
         </div>
 
         <div class="d-flex align-items-center">
@@ -36,8 +52,19 @@
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
                         <li class="px-3 py-2 border-bottom d-sm-none">
                             <div class="fw-bold">@User.Identity.Name</div>
-                            <small class="text-muted">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small>
+                            <small class="text-muted d-block">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small>
                         </li>
+                        @if (!string.IsNullOrWhiteSpace(tiendaSesion))
+                        {
+                            <li class="px-3 py-2 border-bottom d-md-none">
+                                <small class="text-muted d-block">Tienda asignada</small>
+                                <span class="small fw-semibold">@tiendaSesion</span>
+                                @if (!tiendaActiva)
+                                {
+                                    <span class="badge bg-warning text-dark ms-1">Inactiva</span>
+                                }
+                            </li>
+                        }
                         <li>
                             <form asp-controller="Acceso" asp-action="CerrarSesion" method="post" class="m-0">
                                 <button type="submit" class="dropdown-item text-danger d-flex align-items-center gap-2 py-2">

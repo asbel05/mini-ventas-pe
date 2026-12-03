@@ -13,5 +13,10 @@
         public int? VendedorId { get; set; }
         public string? CodigoVendedor { get; set; }
         public string? ZonaVentas { get; set; }
+        public int? TiendaId { get; set; }
+        public string? TiendaCodigo { get; set; }
+        public string? TiendaNombre { get; set; }
+        public string? TiendaDireccion { get; set; }
+        public bool? TiendaActiva { get; set; }
     }
 }
