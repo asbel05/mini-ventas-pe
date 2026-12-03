@@ -29,6 +29,7 @@ builder.Services.AddScoped<UsuarioDao>();
 builder.Services.AddScoped<ProductoDao>();
 builder.Services.AddScoped<ClienteDao>();
 builder.Services.AddScoped<TiendaDao>();
+builder.Services.AddScoped<VentaDao>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 builder.Services.AddScoped<ValidacionCookie>();
 
