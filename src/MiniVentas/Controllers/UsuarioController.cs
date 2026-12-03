@@ -21,6 +21,7 @@ namespace MiniVentas.Controllers
             _tiendaDao = tiendaDao;
             _passwordHasher = passwordHasher;
         }
+
         [HttpGet]
         public async Task<IActionResult> Index(string? busqueda, byte? rolId, int? tiendaId, bool? soloActivos)
         {
@@ -37,6 +38,7 @@ namespace MiniVentas.Controllers
             };
             return View(vm);
         }
+
         [HttpGet]
         public async Task<IActionResult> Crear()
         {
@@ -45,11 +47,12 @@ namespace MiniVentas.Controllers
             {
                 RolId = 2,
                 Activo = true,
-                ZonaVentas = "CAJA 01",
+                HabilitarVentas = true,
                 TiendaId = tiendasActivas.FirstOrDefault()?.TiendaId,
                 TiendasDisponibles = tiendasActivas
             });
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(UsuarioFormViewModel modelo)
@@ -59,33 +62,12 @@ namespace MiniVentas.Controllers
                 modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
                 return View("Formulario", modelo);
             }
-            var usuario = new Usuario
-            {
-                NombreUsuario = modelo.NombreUsuario.Trim().ToLowerInvariant(),
-                Nombre = modelo.Nombre.Trim(),
-                RolId = modelo.RolId!.Value,
-                Activo = modelo.Activo,
-                CodigoVendedor = modelo.CodigoVendedor,
-                ZonaVentas = modelo.ZonaVentas,
-                TiendaId = modelo.TiendaId
-            };
+            var usuario = MapearUsuario(modelo);
             usuario.PasswordHash = _passwordHasher.HashPassword(usuario, modelo.Password!);
             var resultado = await _usuarioDao.Crear(usuario);
-            if (resultado == ResultadoOperacionUsuario.UsuarioDuplicado)
+            if (resultado != ResultadoOperacionUsuario.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.NombreUsuario), "El nombre de usuario ya está en uso.");
-                modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
-                return View("Formulario", modelo);
-            }
-            if (resultado == ResultadoOperacionUsuario.CodigoVendedorDuplicado)
-            {
-                ModelState.AddModelError(nameof(modelo.CodigoVendedor), "El código de vendedor ya pertenece a otro usuario.");
-                modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
-                return View("Formulario", modelo);
-            }
-            if (resultado == ResultadoOperacionUsuario.TiendaInvalida)
-            {
-                ModelState.AddModelError(nameof(modelo.TiendaId), "La tienda seleccionada no existe o está inactiva.");
+                AgregarErrorOperacion(resultado, modelo);
                 modelo.TiendasDisponibles = await _tiendaDao.Listar(soloActivos: true);
                 return View("Formulario", modelo);
             }
@@ -105,6 +87,7 @@ namespace MiniVentas.Controllers
                 Nombre = usuario.Nombre,
                 RolId = usuario.RolId,
                 Activo = usuario.Activo,
+                HabilitarVentas = usuario.VendedorId.HasValue,
                 CodigoVendedor = usuario.CodigoVendedor,
                 ZonaVentas = usuario.ZonaVentas,
                 TiendaId = usuario.TiendaId,
@@ -127,17 +110,7 @@ namespace MiniVentas.Controllers
                 modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
                 return View("Formulario", modelo);
             }
-            var usuario = new Usuario
-            {
-                UsuarioId = modelo.UsuarioId,
-                NombreUsuario = modelo.NombreUsuario.Trim().ToLowerInvariant(),
-                Nombre = modelo.Nombre.Trim(),
-                RolId = modelo.RolId!.Value,
-                Activo = modelo.Activo,
-                CodigoVendedor = modelo.CodigoVendedor,
-                ZonaVentas = modelo.ZonaVentas,
-                TiendaId = modelo.TiendaId
-            };
+            var usuario = MapearUsuario(modelo);
             string? nuevoHash = null;
             if (!string.IsNullOrEmpty(modelo.Password))
             {
@@ -146,21 +119,9 @@ namespace MiniVentas.Controllers
             var resultado = await _usuarioDao.Actualizar(usuario, nuevoHash);
             if (resultado == ResultadoOperacionUsuario.NoEncontrado)
                 return NotFound();
-            if (resultado == ResultadoOperacionUsuario.UsuarioDuplicado)
+            if (resultado != ResultadoOperacionUsuario.Exito)
             {
-                ModelState.AddModelError(nameof(modelo.NombreUsuario), "El nombre de usuario ya pertenece a otra cuenta.");
-                modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
-                return View("Formulario", modelo);
-            }
-            if (resultado == ResultadoOperacionUsuario.CodigoVendedorDuplicado)
-            {
-                ModelState.AddModelError(nameof(modelo.CodigoVendedor), "El código de vendedor ya pertenece a otro usuario.");
-                modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
-                return View("Formulario", modelo);
-            }
-            if (resultado == ResultadoOperacionUsuario.TiendaInvalida)
-            {
-                ModelState.AddModelError(nameof(modelo.TiendaId), "La tienda seleccionada no existe o está inactiva.");
+                AgregarErrorOperacion(resultado, modelo);
                 modelo.TiendasDisponibles = await ObtenerTiendasParaEdicion(modelo.TiendaId);
                 return View("Formulario", modelo);
             }
@@ -200,6 +161,43 @@ namespace MiniVentas.Controllers
             }
             return tiendas;
         }
+
+        private static Usuario MapearUsuario(UsuarioFormViewModel modelo)
+        {
+            bool conVentas = modelo.RolId == 2 || modelo.HabilitarVentas;
+            return new Usuario
+            {
+                UsuarioId = modelo.UsuarioId,
+                NombreUsuario = modelo.NombreUsuario.Trim().ToLowerInvariant(),
+                Nombre = modelo.Nombre.Trim(),
+                RolId = modelo.RolId!.Value,
+                Activo = modelo.Activo,
+                CodigoVendedor = conVentas ? modelo.CodigoVendedor : null,
+                ZonaVentas = conVentas ? modelo.ZonaVentas : null,
+                TiendaId = conVentas ? modelo.TiendaId : null
+            };
+        }
+
+        private void AgregarErrorOperacion(ResultadoOperacionUsuario resultado, UsuarioFormViewModel modelo)
+        {
+            switch (resultado)
+            {
+                case ResultadoOperacionUsuario.UsuarioDuplicado:
+                    ModelState.AddModelError(nameof(modelo.NombreUsuario),
+                        modelo.EsEdicion ? "El nombre de usuario ya pertenece a otra cuenta." : "El nombre de usuario ya está en uso.");
+                    break;
+                case ResultadoOperacionUsuario.CodigoVendedorDuplicado:
+                    ModelState.AddModelError(nameof(modelo.CodigoVendedor), "El código de vendedor ya pertenece a otro usuario.");
+                    break;
+                case ResultadoOperacionUsuario.TiendaInvalida:
+                    ModelState.AddModelError(nameof(modelo.TiendaId), "La tienda seleccionada no existe o está inactiva.");
+                    break;
+                case ResultadoOperacionUsuario.VendedorConVentas:
+                    ModelState.AddModelError(nameof(modelo.HabilitarVentas), "No puedes deshabilitar el perfil de ventas porque este usuario ya registró pedidos.");
+                    break;
+            }
+        }
+
         private bool EsUsuarioActual(int usuarioId)
         {
             var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier);

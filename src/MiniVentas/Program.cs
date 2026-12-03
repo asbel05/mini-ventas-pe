@@ -32,8 +32,9 @@ if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     var dao = scope.ServiceProvider.GetRequiredService<UsuarioDao>();
+    var tiendaDao = scope.ServiceProvider.GetRequiredService<TiendaDao>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Usuario>>();
-    await dao.AsegurarUsuarioAdmin(hasher);
+    await dao.AsegurarUsuarioAdmin(hasher, tiendaDao);
 }
 
 // Configure the HTTP request pipeline.

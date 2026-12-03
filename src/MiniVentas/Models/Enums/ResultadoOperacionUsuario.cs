@@ -6,6 +6,7 @@
         UsuarioDuplicado,
         CodigoVendedorDuplicado,
         TiendaInvalida,
+        VendedorConVentas,
         NoEncontrado
     }
 }

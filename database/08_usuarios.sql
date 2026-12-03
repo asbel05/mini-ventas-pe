@@ -1,29 +1,6 @@
 USE MiniVentas;
 GO
 
-IF EXISTS (SELECT 1 FROM seguridad.USUARIO WHERE rol_id = 1)
-   AND NOT EXISTS (
-       SELECT 1 FROM ventas.VENDEDOR v
-       INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
-       WHERE u.rol_id = 1
-   )
-BEGIN
-    DECLARE @tienda_admin_id INT;
-    SELECT TOP 1 @tienda_admin_id = tienda_id
-    FROM ventas.TIENDA
-    WHERE activo = 1
-    ORDER BY tienda_id ASC;
-
-    IF @tienda_admin_id IS NOT NULL
-    BEGIN
-        INSERT INTO ventas.VENDEDOR (usuario_id, tienda_id, codigo_vendedor, zona_ventas)
-        SELECT TOP 1 usuario_id, @tienda_admin_id, 'VEN-ADMIN', N'CAJA 01'
-        FROM seguridad.USUARIO
-        WHERE rol_id = 1;
-    END
-END
-GO
-
 CREATE OR ALTER PROCEDURE seguridad.sp_ListarUsuarios
     @busqueda NVARCHAR(120) = NULL,
     @rol_id TINYINT = NULL,
@@ -120,13 +97,13 @@ BEGIN
     SET @codigo_vendedor = UPPER(NULLIF(TRIM(@codigo_vendedor), ''));
     SET @zona_ventas = UPPER(NULLIF(TRIM(@zona_ventas), N''));
 
-    IF @rol_id = 2 AND (@codigo_vendedor IS NULL OR @zona_ventas IS NULL OR @tienda_id IS NULL)
-        THROW 50001, 'El vendedor requiere código, caja/zona de ventas y tienda asignada.', 1;
+    IF @rol_id = 2 AND (@codigo_vendedor IS NULL OR @tienda_id IS NULL)
+        THROW 50001, 'El vendedor requiere código de vendedor y tienda asignada.', 1;
 
-    IF @codigo_vendedor IS NOT NULL OR @zona_ventas IS NOT NULL OR @tienda_id IS NOT NULL
+    IF @codigo_vendedor IS NOT NULL OR @tienda_id IS NOT NULL OR @zona_ventas IS NOT NULL
     BEGIN
-        IF @codigo_vendedor IS NULL OR @zona_ventas IS NULL OR @tienda_id IS NULL
-            THROW 50001, 'Para asignar perfil de ventas completa código, caja/zona y tienda.', 1;
+        IF @codigo_vendedor IS NULL OR @tienda_id IS NULL
+            THROW 50001, 'Para asignar perfil de ventas completa código de vendedor y tienda.', 1;
 
         IF NOT EXISTS (SELECT 1 FROM ventas.TIENDA WHERE tienda_id = @tienda_id AND activo = 1)
             THROW 50004, 'La tienda seleccionada no existe o está inactiva.', 1;
@@ -172,13 +149,13 @@ BEGIN
     SET @codigo_vendedor = UPPER(NULLIF(TRIM(@codigo_vendedor), ''));
     SET @zona_ventas = UPPER(NULLIF(TRIM(@zona_ventas), N''));
 
-    IF @rol_id = 2 AND (@codigo_vendedor IS NULL OR @zona_ventas IS NULL OR @tienda_id IS NULL)
-        THROW 50001, 'El vendedor requiere código, caja/zona de ventas y tienda asignada.', 1;
+    IF @rol_id = 2 AND (@codigo_vendedor IS NULL OR @tienda_id IS NULL)
+        THROW 50001, 'El vendedor requiere código de vendedor y tienda asignada.', 1;
 
-    IF @codigo_vendedor IS NOT NULL OR @zona_ventas IS NOT NULL OR @tienda_id IS NOT NULL
+    IF @codigo_vendedor IS NOT NULL OR @tienda_id IS NOT NULL OR @zona_ventas IS NOT NULL
     BEGIN
-        IF @codigo_vendedor IS NULL OR @zona_ventas IS NULL OR @tienda_id IS NULL
-            THROW 50001, 'Para asignar perfil de ventas completa código, caja/zona y tienda.', 1;
+        IF @codigo_vendedor IS NULL OR @tienda_id IS NULL
+            THROW 50001, 'Para asignar perfil de ventas completa código de vendedor y tienda.', 1;
 
         DECLARE @tienda_actual_id INT = (
             SELECT tienda_id
@@ -226,6 +203,26 @@ BEGIN
         BEGIN
             INSERT INTO ventas.VENDEDOR (usuario_id, tienda_id, codigo_vendedor, zona_ventas)
             VALUES (@usuario_id, @tienda_id, @codigo_vendedor, @zona_ventas);
+        END
+    END
+    ELSE
+    BEGIN
+        DECLARE @vendedor_actual_id INT = (
+            SELECT vendedor_id
+            FROM ventas.VENDEDOR
+            WHERE usuario_id = @usuario_id
+        );
+
+        IF @vendedor_actual_id IS NOT NULL
+        BEGIN
+            IF EXISTS (SELECT 1 FROM ventas.PEDIDO WHERE vendedor_id = @vendedor_actual_id)
+            BEGIN
+                ROLLBACK TRAN;
+                THROW 50005, 'No puedes quitar el perfil de ventas porque este usuario ya registró pedidos.', 1;
+            END
+
+            DELETE FROM ventas.VENDEDOR
+            WHERE vendedor_id = @vendedor_actual_id;
         END
     END
 

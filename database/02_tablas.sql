@@ -77,7 +77,7 @@ BEGIN
         usuario_id INT NOT NULL,
         tienda_id INT NOT NULL,
         codigo_vendedor VARCHAR(24) NOT NULL,
-        zona_ventas NVARCHAR(80) NOT NULL,
+        zona_ventas NVARCHAR(80) NULL,
         CONSTRAINT PK_VENDEDOR PRIMARY KEY (vendedor_id),
         CONSTRAINT UQ_VENDEDOR_usuario_id UNIQUE (usuario_id),
         CONSTRAINT UQ_VENDEDOR_codigo UNIQUE (codigo_vendedor),

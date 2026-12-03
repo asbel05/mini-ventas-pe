@@ -32,11 +32,14 @@ namespace MiniVentas.ViewModels.Usuarios
         public string? CodigoVendedor { get; set; }
 
         [StringLength(80, ErrorMessage = "La caja/zona de ventas no puede superar los 80 caracteres.")]
-        [Display(Name = "Caja / Zona de Ventas")]
+        [Display(Name = "Caja / Zona de Ventas (opcional)")]
         public string? ZonaVentas { get; set; }
 
         [Display(Name = "Tienda Asignada")]
         public int? TiendaId { get; set; }
+
+        [Display(Name = "Habilitar para vender en POS")]
+        public bool HabilitarVentas { get; set; }
 
         public List<Tienda> TiendasDisponibles { get; set; } = [];
 
@@ -75,25 +78,17 @@ namespace MiniVentas.ViewModels.Usuarios
                     [nameof(Password)]);
             }
 
-            bool tieneCodigo = !string.IsNullOrWhiteSpace(CodigoVendedor);
-            bool tieneZona = !string.IsNullOrWhiteSpace(ZonaVentas);
-            bool tieneTienda = TiendaId.HasValue;
+            bool requierePerfilVentas = RolId == 2 || (RolId == 1 && HabilitarVentas);
 
-            if (RolId == 2 || tieneCodigo || tieneZona || tieneTienda)
+            if (requierePerfilVentas)
             {
-                if (!tieneCodigo)
+                if (string.IsNullOrWhiteSpace(CodigoVendedor))
                 {
                     yield return new ValidationResult(
                         "El código de vendedor es obligatorio para el perfil de ventas.",
                         [nameof(CodigoVendedor)]);
                 }
-                if (!tieneZona)
-                {
-                    yield return new ValidationResult(
-                        "La caja o zona de ventas es obligatoria para el perfil de ventas.",
-                        [nameof(ZonaVentas)]);
-                }
-                if (!tieneTienda)
+                if (!TiendaId.HasValue)
                 {
                     yield return new ValidationResult(
                         "Seleccione la tienda asignada para el perfil de ventas.",

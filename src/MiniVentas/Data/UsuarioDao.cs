@@ -200,6 +200,10 @@ namespace MiniVentas.Data
             {
                 return ResultadoOperacionUsuario.TiendaInvalida;
             }
+            catch (SqlException ex) when (ex.Number == 50005)
+            {
+                return ResultadoOperacionUsuario.VendedorConVentas;
+            }
         }
 
         public async Task<bool> CambiarEstado(int id, bool activo)
@@ -216,28 +220,28 @@ namespace MiniVentas.Data
             return resultado != null && (bool)resultado;
         }
 
-        public async Task AsegurarUsuarioAdmin(IPasswordHasher<Usuario> hasher)
+        public async Task AsegurarUsuarioAdmin(IPasswordHasher<Usuario> hasher, TiendaDao tiendaDao)
         {
-            using var connection = _conexion.ObtenerConexion();
-            await connection.OpenAsync();
+            if ((await Listar()).Count > 0)
+                return;
 
-            using var cmdCheck = new SqlCommand("SELECT COUNT(1) FROM seguridad.USUARIO;", connection);
-            int totalUsuarios = (int)await cmdCheck.ExecuteScalarAsync();
+            var tiendasActivas = await tiendaDao.Listar(soloActivos: true);
+            var tiendaInicial = tiendasActivas.FirstOrDefault(t => t.Codigo == "TDA-01")
+                                ?? tiendasActivas.FirstOrDefault();
 
-            if (totalUsuarios == 0)
+            var admin = new Usuario
             {
-                var nuevoUsuario = new Usuario();
-                string hash = hasher.HashPassword(nuevoUsuario, "Admin123!");
+                NombreUsuario = "admin",
+                Nombre = "Administrador",
+                RolId = 1,
+                Activo = true,
+                CodigoVendedor = tiendaInicial != null ? "VEN-ADMIN" : null,
+                ZonaVentas = tiendaInicial != null ? "CAJA 01" : null,
+                TiendaId = tiendaInicial?.TiendaId
+            };
+            admin.PasswordHash = hasher.HashPassword(admin, "Admin123!");
 
-                using var command = new SqlCommand(
-                    "INSERT INTO seguridad.USUARIO (nombre_usuario, password_hash, rol_id, nombre, activo) " +
-                    "VALUES (@nombre_usuario, @password_hash, 1, @nombre, 1);", connection);
-                command.Parameters.Add("@nombre_usuario", SqlDbType.NVarChar, 100).Value = "admin";
-                command.Parameters.Add("@password_hash", SqlDbType.VarChar, 255).Value = hash;
-                command.Parameters.Add("@nombre", SqlDbType.NVarChar, 120).Value = "Administrador";
-
-                await command.ExecuteNonQueryAsync();
-            }
+            await Crear(admin);
         }
     }
 }
