@@ -29,5 +29,12 @@ namespace MiniVentas.Data
         public const int VentaModalidadEnvioInvalida = 50024;
         public const int VentaTransportistaInvalido = 50025;
         public const int VentaSerieNoConfigurada = 50026;
+
+        public const int InventarioStockInsuficiente = 50028;
+        public const int InventarioCantidadInvalida = 50030;
+        public const int InventarioTiendaInvalida = 50031;
+        public const int InventarioProductoInvalido = 50032;
+        public const int InventarioTipoMovimientoInvalido = 50033;
+        public const int InventarioStockMinimoInvalido = 50034;
     }
 }
